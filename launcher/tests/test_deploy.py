@@ -178,6 +178,15 @@ class TestRestoreWorkflows(unittest.TestCase):
     def test_清单判定认前缀名(self):
         rows = {r[0]: r for r in dw.deploy_inventory(self.cfg)}
         self.assertEqual(rows["workflows"][2], "缺失")        # 只有画布原件，没有带前缀的 API 图
+
+    def test_画布原件目录不参与部署(self):
+        sub = os.path.join(self.dep, "workflows", "SeedVR2-画布原件")
+        os.makedirs(sub)
+        with open(os.path.join(sub, "seedvr2_upscale_1080p.json"), "w",
+                  encoding="utf-8") as fh:
+            json.dump({"nodes": []}, fh)
+        self.assertNotIn("seedvr2_upscale_1080p.json", dw.workflow_files(self.cfg))
+        self.assertEqual(dw.workflow_files(self.cfg), [self.fn])
         dw.restore_workflows(self.cfg)
         rows = {r[0]: r for r in dw.deploy_inventory(self.cfg)}
         self.assertEqual(rows["workflows"][2], "就绪")
