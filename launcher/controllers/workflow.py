@@ -228,9 +228,16 @@ class WorkflowController:
             # 图里要图却给不出图（没选素材 / ffmpeg 抽帧失败）：推过去必然 400，
             # 所以这里直接拦下，而不是带个不存在的占位图名去硬推。
             return None, warn
+        info = self._object_info()
         if video and not n and not n2:
             classes = {x.get("class_type") for x in api.values() if isinstance(x, dict)}
-            if not (classes & rt.API_SAVE_CLS):
+            has_out = bool(classes & rt.API_SAVE_CLS)
+            if not has_out and info:
+                # 第三方输出节点（object_info 标 output_node，如 WBLongVideoUpscale
+                # 自己把成品写进输出目录）同样算"有保存节点"
+                has_out = any(((info.get(c) or {}).get("output_node") is True)
+                              for c in classes)
+            if not has_out:
                 # 连保存节点都没有：多半是只存了半张图 / 片段，推了也看不到东西
                 return None, "图里没有保存节点（SaveVideo 等），这份图可能是残缺片段"
             # 文生视频类（T2V）本来就没有素材节点，按图内设置直接推
@@ -240,8 +247,11 @@ class WorkflowController:
             n3 = rt.apply_prompt(api, prompt, rt.MM_PROMPT_DEFAULT)
             if n3:
                 self.log("[工作流] 提示词已按 MiniMax 官方 I2VA 结构写入", "dim")
-        info = self._object_info()
         if info:
+            k = rt.apply_defaults(api, info)
+            if k:
+                self.log("[工作流] 按节点定义补齐 %d 处缺失输入（旧图没带新加的必填项）" % k,
+                         "dim")
             issues = rt.validate_prompt(api, info)
             if issues:
                 for it in issues[:4]:

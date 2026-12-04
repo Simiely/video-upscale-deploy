@@ -4,6 +4,13 @@
 
 ---
 
+## 仓库 · 2026-12-04 · 启动器 v1.7.10：长视频单节点方案可推
+
+- 推送前按 object_info 默认值补齐旧图缺失的必填输入（`keep_segments` 等），连线类必填仍点名
+- `output_node` 标注的第三方输出节点不再被误判「没有保存节点」
+- `WBLongVideoUpscale.video` 接入素材替换；真实推送 success，成品 640×480
+- 工作流目录 28 份逐份预检 28 PASS / 0 FAIL；172 unittest 全过
+
 ## 仓库 · 2026-12-04 · 启动器 v1.7.9：修预检误伤 + VHS 老画布可推
 
 - `COMFY_AUTOGROW_V3` 动态槽（`values.a`）不再被判「缺必填 values」，MiniMax T2V/I2V 恢复可推

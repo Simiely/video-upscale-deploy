@@ -60,6 +60,30 @@ class TestApplyInput(unittest.TestCase):
         rt.apply_input(api, '"E:/in/a b.mp4"')
         self.assertEqual(api["1"]["inputs"]["video"], "E:/in/a b.mp4")
 
+    def test_长视频节点也换素材(self):
+        api = {"1": {"class_type": "WBLongVideoUpscale", "inputs": {"video": "D:/old.mp4"}}}
+        self.assertEqual(rt.apply_input(api, "E:/in/new.mp4"), 1)
+        self.assertEqual(api["1"]["inputs"]["video"], "E:/in/new.mp4")
+
+
+class TestApplyDefaults(unittest.TestCase):
+    INFO = {"WBLongVideoUpscale": {"input": {"required": {
+        "video": ["STRING", {"default": ""}],
+        "keep_segments": ["BOOLEAN", {"default": True}],
+        "images": ["IMAGE", {}]}}}}
+
+    def test_补上缺失的默认值(self):
+        api = {"1": {"class_type": "WBLongVideoUpscale", "inputs": {"video": "D:/a.mp4"}}}
+        self.assertEqual(rt.apply_defaults(api, self.INFO), 1)
+        self.assertTrue(api["1"]["inputs"]["keep_segments"])
+
+    def test_不覆盖已有值且不补连线(self):
+        api = {"1": {"class_type": "WBLongVideoUpscale",
+                     "inputs": {"video": "x.mp4", "keep_segments": False}}}
+        self.assertEqual(rt.apply_defaults(api, self.INFO), 0)
+        self.assertFalse(api["1"]["inputs"]["keep_segments"])
+        self.assertNotIn("images", api["1"]["inputs"])
+
 
 class TestApplyPatch(unittest.TestCase):
     def test_按类名覆盖参数(self):
@@ -171,6 +195,14 @@ class TestPushGuards(unittest.TestCase):
         got, why = self._ctl().api_for(api, None, r"D:\a.mp4", "k", "")
         self.assertIsNone(got)
         self.assertIn("没有保存节点", why)
+
+    def test_output_node标注的第三方节点放行(self):
+        c = self._ctl()
+        c._object_info = lambda ttl=120: {
+            "WBLongVideoUpscale": {"input": {"required": {}}, "output_node": True}}
+        api = {"1": {"class_type": "WBLongVideoUpscale", "inputs": {}}}
+        got, why = c.api_for(api, None, r"D:\a.mp4", "k", "")
+        self.assertIsNotNone(got, why)
 
 
 class TestValidatePrompt(unittest.TestCase):
