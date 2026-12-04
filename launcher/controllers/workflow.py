@@ -29,15 +29,38 @@ class WorkflowController:
         self.cur_src = None       # 当前选中的本地/扫描工作流原名
 
     # ---------------------------------------------------------------- 选择 / 扫描
-    def names(self):
-        """下拉的显示名：内置方案 → 目录并入的 → 本次加载过的，别名覆盖原名。"""
-        names = [w["name"] for w in self.workflows]
-        names += list(self.local)
-        names += [n for n in self.scanned if n not in self.local]
-        return [self.alias.get(n, n) for n in names]
+    def names(self, engine=None):
+        """下拉的显示名：内置方案 → 本次加载的 → 目录并入的，别名覆盖原名。
+
+        engine 非空时按左侧导航过滤：内置方案看 wf["engine"]，扫描到的按文件名里的
+        引擎关键字判断；用户手动「加载 .json」的始终保留（那是显式选择）。
+        """
+        if engine:
+            out = [w["name"] for w in self.workflows if w.get("engine") == engine]
+        else:
+            out = [w["name"] for w in self.workflows]
+        scanned = [n for n in self.scanned if n not in self.local]
+        if engine:
+            scanned = [n for n in scanned if self.engine_of(n) in (None, engine)]
+        out += list(self.local) + scanned
+        return [self.alias.get(n, n) for n in out]
+
+    def engine_of(self, name):
+        """按文件名猜引擎（MiniMax / FlashVSR / SeedVR2）；猜不出返回 None。"""
+        low = str(name or "").lower()
+        for eng in ("flashvsr", "seedvr2", "minimax"):
+            if eng in low:
+                return eng
+        return None
 
     def alias_of(self, name):
         return self.alias.get(name, name)
+
+    def clear_selection(self):
+        """切换引擎后原选择不属于新清单时，把选中态一并清掉。"""
+        self.loaded_api = None
+        self.active_id = None
+        self.cur_src = None
 
     def active_wf(self):
         return next((w for w in self.workflows if w["id"] == self.active_id), None)
@@ -140,6 +163,15 @@ class WorkflowController:
         API 图原样深拷贝；UI 格式先转换 —— 转换结果按 key 缓存，同一条工作流只转一回。
         返回 (图 or None, 原因)。
         """
+        # 子图实例（class/type 是 UUID）转换不了；同名目录里若有 API 版本，直接换用它
+        if rt.has_subgraph(data):
+            p = rt.find_api_sibling(self.config, key)
+            if p:
+                api, err = rt.load_api(p)
+                if not err:
+                    self.log("[工作流] 「%s」含子图实例，已改用同名 API 版本：%s"
+                             % (key, os.path.basename(p)), "warn")
+                    return copy.deepcopy(api), ""
         if not rt.is_ui_graph(data):
             return copy.deepcopy(data), ""
         if key and key in self.api_cache:
@@ -182,14 +214,26 @@ class WorkflowController:
                          for cls, over in (wf.get("patch") or {}).items()
                          for key, val in over.items()]
                 self.log("[工作流] 按方案覆盖 %d 处参数（%s）" % (k, "、".join(pairs)), "dim")
-        n = rt.apply_input(api, video)
+        file_name = None
+        if video and any(isinstance(x, dict) and x.get("class_type") in rt.API_FILE_INPUTS
+                         for x in api.values()):
+            file_name, err = rt.stage_video(self.config, video)
+            if err:
+                return None, err
+            self.log("[工作流] 素材已放进 ComfyUI input：%s" % file_name, "dim")
+        n = rt.apply_input(api, video, file_name)
         n2, warn = rt.apply_input_image(api, video, self.config)   # v1.2.15：I2V 类方案取首帧
         if warn:
             # 图里要图却给不出图（没选素材 / ffmpeg 抽帧失败）：推过去必然 400，
             # 所以这里直接拦下，而不是带个不存在的占位图名去硬推。
             return None, warn
         if video and not n and not n2:
-            self.log("[工作流] 图里没有可替换的载入节点，沿用图内原路径", "dim")
+            classes = {x.get("class_type") for x in api.values() if isinstance(x, dict)}
+            if not (classes & rt.API_SAVE_CLS):
+                # 连保存节点都没有：多半是只存了半张图 / 片段，推了也看不到东西
+                return None, "图里没有保存节点（SaveVideo 等），这份图可能是残缺片段"
+            # 文生视频类（T2V）本来就没有素材节点，按图内设置直接推
+            self.log("[工作流] 图里没有素材节点，按图内设置直接推送（文生视频类）", "dim")
         if wf is not None:
             # v1.2.21：内置方案才覆盖提示词；「加载 .json」进来的图保留原作者的提示词
             n3 = rt.apply_prompt(api, prompt, rt.MM_PROMPT_DEFAULT)
@@ -215,8 +259,12 @@ class WorkflowController:
         self.api_cache[name] = api
         self.log("[工作流] %s 已就绪（%d 节点，可直接推送）" % (alias, len(api)), "ok")
 
-    def push(self, to_queue, wf, name, video, prompt):
-        """把当前方案推给 ComfyUI（网络与文件读取全部在后台）。"""
+    def push(self, to_queue, wf, name, video, prompt, overrides=None, out_dir=""):
+        """把当前方案推给 ComfyUI（网络与文件读取全部在后台）。
+
+        overrides / out_dir 是引擎卡「高级」里的改写（scale / resolution / 输出子目录），
+        为空表示完全跟随工作流 JSON。
+        """
         if self.jobs.is_busy("wf_push"):
             self.log("[工作流] 上一次推送还没结束，请稍候", "warn")
             return False
@@ -224,12 +272,14 @@ class WorkflowController:
         loaded, key = self.loaded_api, self.cur_src
         ok = self.jobs.submit(
             "wf_push",
-            lambda: self._push_worker(to_queue, wf, name, video, loaded, key, prompt))
+            lambda: self._push_worker(to_queue, wf, name, video, loaded, key, prompt,
+                                      overrides, out_dir))
         if not ok:
             self.log("[工作流] 上一次推送还没结束，请稍候", "warn")
         return ok
 
-    def _push_worker(self, to_queue, wf, name, video, loaded, key, prompt):
+    def _push_worker(self, to_queue, wf, name, video, loaded, key, prompt,
+                     overrides=None, out_dir=""):
         try:
             if not self.comfy_alive():
                 self.log("[工作流] ComfyUI 未运行，先启动服务再%s"
@@ -241,6 +291,13 @@ class WorkflowController:
                 return
             if why:
                 self.log("[工作流] %s" % why, "dim")
+            k = rt.apply_keys(api, overrides)
+            if k:
+                pairs = "、".join("%s=%s" % (kk, vv) for kk, vv in (overrides or {}).items())
+                self.log("[工作流] 高级设置改写 %d 个节点（%s）" % (k, pairs), "dim")
+            d = rt.apply_output_dir(api, out_dir)
+            if d:
+                self.log("[工作流] 输出子目录 → %s（%d 个保存节点）" % (out_dir, d), "dim")
             verb = "入队" if to_queue else "推送"
             err = rt.http_post_json(self.config["comfy_url"] + "/prompt",
                                     {"prompt": api, "client_id": "video-launcher"})

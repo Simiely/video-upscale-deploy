@@ -125,8 +125,11 @@ def path_size(p):
 # 之后「加载到画布」打开的是一张空图，而且没有任何报错。
 WORKFLOW_PREFIX = "[API] "
 
-# 这些子目录里的 json 是残次品/重叠档（见根 .gitignore），仓库不留、也不铺进 ComfyUI
-SKIP_WORKFLOW_DIRS = ("_弃用-工作流",)
+# 这些子目录里的 json 不铺进 ComfyUI：
+# · _弃用-工作流   —— 残次品/重叠档（见根 .gitignore）
+# · SeedVR2-画布原件 —— UI 格式原件，只给「加载到画布」参照；加 [API] 前缀铺过去
+#   反而会让人以为它是可推送的 API 图，部署卡也会一直报「缺 2 个文件」
+SKIP_WORKFLOW_DIRS = ("_弃用-工作流", "SeedVR2-画布原件")
 
 
 def workflow_files(cfg):

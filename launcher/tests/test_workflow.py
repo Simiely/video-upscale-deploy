@@ -75,6 +75,115 @@ class TestApplyPatch(unittest.TestCase):
         self.assertEqual(rt.apply_patch(api, None), 0)
 
 
+class TestApplyKeys(unittest.TestCase):
+    def test_按键名覆盖并跳过连线(self):
+        api = {"1": {"class_type": "FlashVSRNode",
+                    "inputs": {"scale": 2, "link": ["2", 0]}},
+               "2": {"class_type": "NoScale", "inputs": {"x": 1}}}
+        self.assertEqual(rt.apply_keys(api, {"scale": 4, "link": 9}), 1)
+        self.assertEqual(api["1"]["inputs"]["scale"], 4)
+        self.assertEqual(api["1"]["inputs"]["link"], ["2", 0])   # 连线不动
+        self.assertEqual(api["2"]["inputs"], {"x": 1})
+
+    def test_跟随全部参数(self):
+        api = {"1": {"class_type": "FlashVSRNode", "inputs": {"scale": 2}}}
+        self.assertEqual(rt.apply_keys(api, {}), 0)
+        self.assertEqual(api["1"]["inputs"]["scale"], 2)
+
+
+class TestLoadVideoInput(unittest.TestCase):
+    def test_原生LoadVideo只填文件名(self):
+        api = {"1": {"class_type": "LoadVideo", "inputs": {"file": "old.mp4"}}}
+        self.assertEqual(rt.apply_input(api, r"D:\clips\new.mp4", "new.mp4"), 1)
+        self.assertEqual(api["1"]["inputs"]["file"], "new.mp4")
+
+    def test_没给文件名时退回basename(self):
+        api = {"1": {"class_type": "LoadVideo", "inputs": {}}}
+        rt.apply_input(api, r"D:\clips\new.mp4")
+        self.assertEqual(api["1"]["inputs"]["file"], "new.mp4")
+
+    def test_stage_video放进input且可重入(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "a.mp4")
+            with open(src, "wb") as f:
+                f.write(b"x" * 8)
+            cfg = {"comfy_dir": os.path.join(d, "comfy")}
+            self.assertEqual(rt.stage_video(cfg, src), ("a.mp4", ""))
+            self.assertTrue(os.path.isfile(
+                os.path.join(cfg["comfy_dir"], "input", "a.mp4")))
+            self.assertEqual(rt.stage_video(cfg, src), ("a.mp4", ""))   # 已就位不重复拷
+
+    def test_stage_video素材不存在(self):
+        name, err = rt.stage_video({"comfy_dir": "X"}, r"Z:\nope.mp4")
+        self.assertIsNone(name)
+        self.assertIn("素材不存在", err)
+
+
+class TestSubgraph(unittest.TestCase):
+    def test_UI图认得出子图实例(self):
+        self.assertTrue(rt.has_subgraph(
+            {"nodes": [{"type": "79dd8a95-ce9d-4c14-b264-2162e8bec5ce"}]}))
+
+    def test_普通API图不误判(self):
+        self.assertFalse(rt.has_subgraph(
+            {"1": {"class_type": "LoadVideo", "inputs": {}}}))
+
+
+class TestEngineFilter(unittest.TestCase):
+    def _ctl(self):
+        from controllers.workflow import WorkflowController
+        return WorkflowController(
+            {}, [{"id": "f1", "engine": "flashvsr", "name": "FlashVSR · 2x"},
+                 {"id": "s1", "engine": "seedvr2", "name": "SeedVR2 · 1080p"}],
+            config_path="", log=lambda *a, **k: None, jobs=None,
+            comfy_alive=lambda: False)
+
+    def test_按引擎过滤内置与扫描项(self):
+        c = self._ctl()
+        c.scanned = {"FlashVSR-放大2x.json": None, "SeedVR2-1080p.json": None,
+                     "随手存.json": None}
+        self.assertEqual(c.names("flashvsr"),
+                         ["FlashVSR · 2x", "FlashVSR-放大2x.json", "随手存.json"])
+
+    def test_手动加载的图不分引擎都可见(self):
+        c = self._ctl()
+        c.local = {"MiniMax-H3-I2V.json": {}}
+        self.assertIn("MiniMax-H3-I2V.json", c.names("flashvsr"))
+
+
+class TestPushGuards(unittest.TestCase):
+    def _ctl(self):
+        from controllers.workflow import WorkflowController
+        return WorkflowController({}, [], config_path="",
+                                  log=lambda *a, **k: None, jobs=None,
+                                  comfy_alive=lambda: False)
+
+    def test_文生视频类没有素材节点也放行(self):
+        api = {"1": {"class_type": "SaveVideo", "inputs": {"filename_prefix": "x"}}}
+        got, why = self._ctl().api_for(api, None, r"D:\a.mp4", "k", "")
+        self.assertIsNotNone(got, why)
+        self.assertEqual(got["1"]["inputs"]["filename_prefix"], "x")
+
+    def test_连保存节点都没有则拦下(self):
+        api = {"1": {"class_type": "SomeNode", "inputs": {}}}
+        got, why = self._ctl().api_for(api, None, r"D:\a.mp4", "k", "")
+        self.assertIsNone(got)
+        self.assertIn("没有保存节点", why)
+
+
+class TestApplyOutputDir(unittest.TestCase):
+    def test_换目录保留文件名(self):
+        api = {"1": {"class_type": "SaveVideo",
+                    "inputs": {"filename_prefix": "video/out_00001"}}}
+        self.assertEqual(rt.apply_output_dir(api, "upscaled"), 1)
+        self.assertEqual(api["1"]["inputs"]["filename_prefix"], "upscaled/out_00001")
+
+    def test_留空不改(self):
+        api = {"1": {"class_type": "SaveVideo", "inputs": {"filename_prefix": "a/b"}}}
+        self.assertEqual(rt.apply_output_dir(api, "  "), 0)
+        self.assertEqual(api["1"]["inputs"]["filename_prefix"], "a/b")
+
+
 class TestApplyInputImage(unittest.TestCase):
     def test_图里没有LoadImage就原样返回(self):
         api = {"1": {"class_type": "VHS_LoadVideoPath", "inputs": {}}}

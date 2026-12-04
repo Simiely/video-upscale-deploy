@@ -22,6 +22,7 @@ import sys
 import subprocess
 
 import tkinter as tk
+from tkinter import filedialog
 from tkinter import filedialog, messagebox, simpledialog
 
 import ui_kit
@@ -45,7 +46,7 @@ from ui_kit import (
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.7.0"                                  # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.7.7"                                  # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -412,12 +413,33 @@ class App(部署卡.部署卡):
                                                on_alias=self._wf_alias_edit)
 
     # ---- 工作流的选 / 载 / 推 ----
-    def _wf_names(self):
-        return self.workflow.names()
+    def _wf_names(self, engine=None):
+        return self.workflow.names(engine or getattr(self, "engine_key", None))
+
+    def wf_picker(self, parent):
+        """引擎卡里的工作流下拉：和右栏共用一份清单，双向同步（v1.7.1）。"""
+        dd = Dropdown(parent, self._wf_names(), command=self._on_card_wf_select,
+                      outer=CARD, placeholder="— 未选择（走批量参数）—",
+                      font=f(10), height=S(34))
+        if self.wf_dd.value:
+            dd.set(self.wf_dd.value, notify=False)
+        return dd
+
+    def _on_card_wf_select(self, display):
+        """卡片里选了：先同步右栏，再复用右栏的选中逻辑。"""
+        self.wf_dd.set(display, notify=False)
+        self._on_wf_select(display)
+
+    def _workflow_selected(self):
+        """当前是否有可选中的工作流（内置方案或目录/手动加载的图）。"""
+        return self.workflow.active_wf() is not None or bool(self.workflow.cur_src)
 
     def _on_wf_select(self, display):
         """下拉里选了某一项（传进来的是**显示名**）：内置方案 → 已加载图 → 目录扫描。"""
         kind, wf, name, data, info = self.workflow.select(display)
+        card_wf = getattr(self, "card_wf", None)
+        if card_wf is not None and card_wf.value != display:
+            card_wf.set(display, notify=False)
         if kind == "error":
             self.log("[工作流] %s" % info, "err")
             return
@@ -436,6 +458,18 @@ class App(部署卡.部署卡):
         self.log("[工作流] 已选择 %s（%d 节点）" % (display, info), "lw")
         self.workflow.preheat(name, data)
 
+    def _sync_wf_values(self):
+        """右栏与引擎卡两份下拉共用一套选项；按当前引擎过滤，失效的选择一并清掉。"""
+        names = self._wf_names()
+        for dd in (self.wf_dd, getattr(self, "card_wf", None)):
+            if dd is None:
+                continue
+            cur = dd.value
+            dd.set_values(names)
+            if cur and cur not in names:
+                dd.set("", notify=False)
+                self.workflow.clear_selection()
+
     def _load_wf_json(self):
         # 默认落在部署脚本目录的图库（图本来就在那儿），目录不在时交给系统默认位置
         start = CONFIG["deploy_root"] if os.path.isdir(CONFIG["deploy_root"]) else None
@@ -447,7 +481,7 @@ class App(部署卡.部署卡):
         if err:
             self.log("[工作流] %s" % err, "err")
             return
-        self.wf_dd.set_values(self._wf_names())   # 先进下拉，再选中（顺序反了会被 set_values 清掉）
+        self._sync_wf_values()   # 先进下拉，再选中（顺序反了会被 set_values 清掉）
         self.wf_dd.set(self.workflow.alias_of(name))
         self.wf_nodes.configure(text="%d 节点" % n)
         self.wf_detail.show(None, name, nodes=n, alias=self.workflow.alias_of(name))
@@ -461,7 +495,7 @@ class App(部署卡.部署卡):
             if not quiet:
                 self.log("[工作流] %s" % err, "warn")
             return
-        self.wf_dd.set_values(self._wf_names())
+        self._sync_wf_values()
         if not quiet and fresh:
             self.log("[工作流] 从 ComfyUI 工作流目录并入 %d 个工作流（下拉里直接可选）" % fresh,
                      "dim")
@@ -489,25 +523,46 @@ class App(部署卡.部署卡):
         if err:
             self.log("[工作流] 备注没存成：%s" % err, "err")
             return
-        self.wf_dd.set_values(self._wf_names())
+        self._sync_wf_values()
         if self.workflow.loaded_api is not None:
             self.wf_dd.set(self.workflow.alias_of(name))
             self.wf_detail.show(None, name, nodes=rt.api_node_count(self.workflow.loaded_api),
                                 alias=self.workflow.alias_of(name))
         self.log("[工作流] 备注已保存：%s → %s" % (name, new or "（已清除）"), "ok")
 
-    def _push_wf(self, to_queue):
+    def _push_wf(self, to_queue, overrides=None, out_dir=""):
         """把当前方案推给 ComfyUI（网络与文件读取全部在 WorkflowController 后台跑）。
 
         v1.2.11 起内置方案也能推：方案没带 API 图时，从部署脚本目录里读它绑定的那份图
         （见 运行时.pick_api），再把图里的素材换成界面上选的输入。
+        v1.7.2 起支持「高级」改写：overrides 按键名覆盖参数，out_dir 换输出子目录。
         """
         # 先在主线程取完控件值，后台线程不再碰 Tk 变量
         wf = self.workflow.active_wf()
         name = wf["name"] if wf else (self.wf_dd.value or "未选择")
         video = self.in_var.get().strip() if getattr(self, "in_var", None) else ""
         prompt = self._mm_prompt_text()
-        self.workflow.push(to_queue, wf, name, video, prompt)
+        self.workflow.push(to_queue, wf, name, video, prompt, overrides, out_dir)
+
+    def pick_out_dir(self, ent):
+        """浏览选输出目录：转成相对 ComfyUI output 的前缀；不在它下面就只取目录名。"""
+        base = os.path.join(CONFIG.get("comfy_dir", ""), "output")
+        kw = {"parent": self.root}
+        if os.path.isdir(base):
+            kw["initialdir"] = base
+        p = filedialog.askdirectory(**kw)
+        if not p:
+            return
+        p = os.path.normpath(p)
+        rel = os.path.relpath(p, base) if os.path.isdir(base) else ""
+        if rel and not rel.startswith(".."):
+            val = rel.replace("\\", "/")
+        else:
+            val = os.path.basename(p)
+            self.log("[工作流] 该目录不在 ComfyUI output 下，只取目录名「%s」当前缀" % val,
+                     "warn")
+        ent.delete(0, "end")
+        ent.insert(0, val)
 
     def _load_canvas(self):
         """「加载到画布」（v1.2.17）：经桥接扩展把所选工作流载入 ComfyUI 画布（不执行）。
@@ -547,6 +602,7 @@ class App(部署卡.部署卡):
 
     def _render_engine(self, key):
         meta = ENG[key]
+        self.engine_key = key
         card = self.engine_card
         card.set_fill(CARD)
         # v1.2.21：切引擎会重建整张卡，提示词是用户手写的，切走再切回不能丢
@@ -564,15 +620,16 @@ class App(部署卡.部署卡):
 
         if key == "flashvsr":
             form = engine_forms.build_flashvsr(b, meta, self)
-            self.fv_mode, self.fv_scale = form["mode"], form["scale"]
-            self.fv_fmt, self.fv_auto = form["fmt"], form["auto"]
+            self.card_wf = form["wf"]
+            self.fv_scale, self.fv_out = form["scale"], form["out"]
             self._run_btn = form["run"]
         elif key == "seedvr2":
             form = engine_forms.build_seedvr2(b, meta, self)
-            self.sv_prof, self.sv_res = form["prof"], form["res"]
-            self.sv_over = form["over"]
+            self.card_wf = form["wf"]
+            self.sv_res, self.sv_out = form["res"], form["out"]
             self._run_btn = form["run"]
         else:
+            self.card_wf = None
             form = engine_forms.build_minimax(
                 b, meta, self,
                 prompt_cache=getattr(self, "_mm_prompt_cache", ""),
@@ -580,6 +637,7 @@ class App(部署卡.部署卡):
                 on_open_web=self.service.open_web)
             self.mm_prompt = form["prompt"]
             self._run_btn = form["run"]
+        self._sync_wf_values()         # 工作流清单跟着左导航切：只留当前引擎的
         self._schedule_top_sync()      # 引擎卡换了 → 上排高度需求跟着变
 
     def _mm_prompt_text(self):
@@ -895,26 +953,32 @@ class App(部署卡.部署卡):
         p = self._get_input("FlashVSR")
         if not p:
             return
-        mode = {"通用 · 动画": "tiny", "长视频": "tiny-long", "完整质量": "full"}.get(
-            self.fv_mode.value, "tiny")
-        scale = (self.fv_scale.value or "2x").rstrip("x")
-        args = ["-InputPath", p, "-Mode", mode, "-Scale", scale,
-                "-Format", self.fv_fmt.value or "video/h264-mp4"]
-        if self.fv_auto.get():
-            args.append("-AutoStart")
-        self.tasks.run_ps("FlashVSR 放大（%s / %sx）" % (self.fv_mode.value, scale),
+        scale_txt = self.fv_scale.value or "跟随"
+        if self._workflow_selected():
+            # 选了工作流就按图跑；倍数选了具体值才改写图里的 scale
+            ov = {} if scale_txt == "跟随" else {"scale": int(scale_txt.rstrip("x"))}
+            self.log("[工作流] 按选中的工作流推送（未走批量脚本）", "dim")
+            self._push_wf(False, ov, self.fv_out.get().strip())
+            return
+        scale = "2" if scale_txt == "跟随" else scale_txt.rstrip("x")
+        args = ["-InputPath", p, "-Mode", "tiny", "-Scale", scale,
+                "-Format", "video/h264-mp4", "-AutoStart"]
+        self.tasks.run_ps("FlashVSR 放大（tiny / %sx）" % scale,
                           engine_ps("02-FlashVSR"), args)
 
     def run_seedvr2(self):
         p = self._get_input("SeedVR2")
         if not p:
             return
-        prof = {"标准 · 12g": "12g", "平衡 · 16g": "16g", "极致 · 24g": "24g"}.get(
-            self.sv_prof.value, "16g")
-        args = ["-InputPath", p, "-Profile", prof, "-Resolution", self.sv_res.value or "1080"]
-        if self.sv_over.get():
-            args.append("-Overwrite")
-        self.tasks.run_ps("SeedVR2 放大（%s 档 / 短边 %s）" % (prof, self.sv_res.value),
+        res_txt = self.sv_res.value or "跟随"
+        if self._workflow_selected():
+            ov = {} if res_txt == "跟随" else {"resolution": int(res_txt)}
+            self.log("[工作流] 按选中的工作流推送（未走批量脚本）", "dim")
+            self._push_wf(False, ov, self.sv_out.get().strip())
+            return
+        res = "1080" if res_txt == "跟随" else res_txt
+        args = ["-InputPath", p, "-Profile", "16g", "-Resolution", res]
+        self.tasks.run_ps("SeedVR2 放大（16g 档 / 短边 %s）" % res,
                           engine_ps("03-SeedVR2"), args)
 
     # ================================================================ 后台探测

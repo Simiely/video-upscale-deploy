@@ -125,7 +125,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 | [docs/使用指南.md](docs/使用指南.md) | 命令行用户 | 执行顺序、每个步骤的作用、全部参数说明、显卡分配、图形界面连线表、常见问题、修订记录（图形启动器见 [launcher/README.md](launcher/README.md)） |
 | [docs/目录结构.md](docs/目录结构.md) | 使用者 / 开发者 | 逐文件注释的完整目录树 |
 | [docs/架构.md](docs/架构.md) | 开发者 | 组件职责、`common.ps1` 能力、两条批量通道、关键设计决策、性能基准 |
-| [docs/问题记录/](docs/问题记录/) | 开发者 | 18 条踩坑，一坑一篇（编码 / 档位名 / 权重 / 编码器 / 代理…） |
+| [docs/问题记录/](docs/问题记录/) | 开发者 | 24 条踩坑，一坑一篇（编码 / 档位名 / 权重 / 编码器 / 代理…） |
 | [docs/MiniMax-H3-使用指南.md](docs/MiniMax-H3-使用指南.md) | H3 使用者 | 三路线对比 / 决策树 / 下载清单 / 参数 / 排错（原 `minimax-h3-local-deploy`） |
 | [docs/MiniMax-H3-实测-路线B-4070TiSuper16G.md](docs/MiniMax-H3-实测-路线B-4070TiSuper16G.md) | H3 使用者 | 16G 单机实测：3 分 13 秒/条 + 显存/内存峰值 + 无头运行 |
 | [docs/MiniMax-H3-DEVELOPMENT.md](docs/MiniMax-H3-DEVELOPMENT.md) | H3 开发者 | 8 条 H3 专属坑（加载被杀、int8 慢 3 倍、NVFP4 选型、GGUF 等） |

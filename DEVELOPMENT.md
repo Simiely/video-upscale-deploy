@@ -29,9 +29,9 @@
 一坑一篇，全文在 [`docs/问题记录/`](docs/问题记录/)，索引页见 [docs/问题记录/index.md](docs/问题记录/index.md)；
 本表只留标题与 TL;DR，方便扫。
 
-| 问题 | TL;DR | 全文 |
-|---|---|---|
-| [PowerShell 5.1 把中文脚本读成乱码](docs/问题记录/PowerShell-5.1-把中文脚本读成乱码.md) | `.ps1` 存成 UTF-8 **without** BOM，PowerShell 5.1 按 ANSI 解码，中文变乱码并直接解析失败。 |
+| 问题 | TL;DR |
+|---|---|
+| [PowerShell 5.1 把中文脚本读成乱码](docs/问题记录/PowerShell-5.1-把中文脚本读成乱码.md) | `.ps1` 无 BOM 时 PS 5.1 按 ANSI 解码，每奇数个连续汉字多出半字节、吞掉紧随其后的字符：吞引号报语法错误，吞换行则静默合并两行。 |
 | [安装脚本与批量脚本的档位名对不上](docs/问题记录/安装脚本与批量脚本档位名对不上.md) | 安装用 `-Profile 3b-fp8`、批量用 `-Profile 12g`，按手册装完就跑不起来。 |
 | [SeedVR2 的 7B FP8 权重下不到](docs/问题记录/SeedVR2-7B-FP8-权重下不到.md) | `seedvr2_ema_7b_fp8_e4m3fn.safetensors` 不在节点注册表里；注册表内的 7B FP8 是 `_mixed_block35_fp16` 变体，且只在 `AInVFX` 仓库。 |
 | [上游 README 写了 CLI 参数，代码里却没有](docs/问题记录/上游README写了CLI参数代码里却没有.md) | `--allow_vram_overflow` 出现在 SeedVR2 仓库 README 的「Performance Optimization」一节，但 v2.5.24 的 `inference_cli.py` 没实现它，传了直接报错退出。 |
@@ -49,6 +49,12 @@
 | [`resolution` 参数填 `"fixed"` 不生效](docs/问题记录/resolution填fixed不生效.md) | 该字段要整数；填字符串会走默认值、控件显示异常。（源自 `seedvr2-local-deploy`） |
 | [每次跑都像第一次一样慢](docs/问题记录/每次跑都像第一次一样慢.md) | `cache_model=false` 时每次任务结束就卸载模型，下一次重新加载 + 冷启动。（源自 `seedvr2-local-deploy`） |
 | [git / curl 不走系统代理，GitHub 直连被重置](docs/问题记录/git和curl不走系统代理.md) | 本机代理是 `127.0.0.1:7890`，但 `git`/`curl` 默认不读系统代理，git 协议连 GitHub 偶尔直接失败。（源自 `seedvr2-local-deploy`） |
+| [PrintWindow 抓 Tk 窗口全黑](docs/问题记录/PrintWindow抓Tk窗口全黑.md) | `WM_PRINT` 拿不到 Tk 客户区；先试一次，全黑后降级 `ImageGrab` 并置前。 |
+| [PyInstaller 单文件按父 PID 找窗口永远为空](docs/问题记录/PyInstaller单文件按父PID找窗口永远为空.md) | onefile 是引导进程 + 子进程两段，窗口属于子进程；打包冒烟要按窗口标题找。 |
+| [从 Temp 根目录跑脚本会遮蔽标准库](docs/问题记录/从Temp根目录跑脚本会遮蔽标准库.md) | `sys.path[0]` 是脚本所在目录；`C:\Temp\bisect.py` 会顶掉标准库，基准脚本要放独立子目录。 |
+| [图标缩到 16px 时外环消失](docs/问题记录/图标缩到16px时外环消失.md) | 512 画布上 16 单位宽的环，16px 下只剩 0.5px；外环至少 24–28 单位，定稿前按 16/24/32/48 实尺检查。 |
+| [子图实例 UUID 节点无法推送](docs/问题记录/子图实例UUID节点无法推送.md) | 画布把子图存成 UUID 类型的节点，`/object_info` 里没有它，UI→API 转换必失败；改用同名 API 版本。 |
+| [推送工作流时原生 LoadVideo 只认文件名](docs/问题记录/推送工作流时原生LoadVideo只认文件名.md) | 原生 `LoadVideo` 的 `file` 是 ComfyUI `input/` 下的文件名，不是绝对路径；沿用图内示例名硬推，跑的不是自己的片子。 |
 
 ---
 
