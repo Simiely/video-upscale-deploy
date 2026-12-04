@@ -46,7 +46,7 @@ from ui_kit import (
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.7.4"                                  # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.7.5"                                  # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -413,8 +413,8 @@ class App(部署卡.部署卡):
                                                on_alias=self._wf_alias_edit)
 
     # ---- 工作流的选 / 载 / 推 ----
-    def _wf_names(self):
-        return self.workflow.names()
+    def _wf_names(self, engine=None):
+        return self.workflow.names(engine or getattr(self, "engine_key", None))
 
     def wf_picker(self, parent):
         """引擎卡里的工作流下拉：和右栏共用一份清单，双向同步（v1.7.1）。"""
@@ -459,11 +459,16 @@ class App(部署卡.部署卡):
         self.workflow.preheat(name, data)
 
     def _sync_wf_values(self):
-        """右栏与引擎卡两份下拉共用一套选项，刷新时一起换。"""
+        """右栏与引擎卡两份下拉共用一套选项；按当前引擎过滤，失效的选择一并清掉。"""
         names = self._wf_names()
-        self.wf_dd.set_values(names)
-        if getattr(self, "card_wf", None) is not None:
-            self.card_wf.set_values(names)
+        for dd in (self.wf_dd, getattr(self, "card_wf", None)):
+            if dd is None:
+                continue
+            cur = dd.value
+            dd.set_values(names)
+            if cur and cur not in names:
+                dd.set("", notify=False)
+                self.workflow.clear_selection()
 
     def _load_wf_json(self):
         # 默认落在部署脚本目录的图库（图本来就在那儿），目录不在时交给系统默认位置
@@ -597,6 +602,7 @@ class App(部署卡.部署卡):
 
     def _render_engine(self, key):
         meta = ENG[key]
+        self.engine_key = key
         card = self.engine_card
         card.set_fill(CARD)
         # v1.2.21：切引擎会重建整张卡，提示词是用户手写的，切走再切回不能丢
@@ -631,6 +637,7 @@ class App(部署卡.部署卡):
                 on_open_web=self.service.open_web)
             self.mm_prompt = form["prompt"]
             self._run_btn = form["run"]
+        self._sync_wf_values()         # 工作流清单跟着左导航切：只留当前引擎的
         self._schedule_top_sync()      # 引擎卡换了 → 上排高度需求跟着变
 
     def _mm_prompt_text(self):

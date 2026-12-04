@@ -275,6 +275,35 @@ def apply_output_dir(api, sub):
     return n
 
 
+def _is_uuid_type(s):
+    s = str(s or "")
+    return len(s) == 36 and s.count("-") == 4
+
+
+def has_subgraph(data):
+    """图里有没有「子图实例」节点（ComfyUI 新版画布导出；class/type 是 UUID）。"""
+    if is_ui_graph(data):
+        return any(_is_uuid_type(n.get("type"))
+                   for n in (data.get("nodes") or []) if isinstance(n, dict))
+    return any(_is_uuid_type(n.get("class_type"))
+               for n in data.values() if isinstance(n, dict))
+
+
+def find_api_sibling(cfg, name):
+    """在 workflows/ 里找同名、且是 API 格式的那份（子图画布推不了时的兜底）。"""
+    base = os.path.basename(str(name or ""))
+    if not base:
+        return None
+    root = api_dir(cfg)
+    for dirpath, _dirs, files in os.walk(root):
+        if base in files:
+            p = os.path.join(dirpath, base)
+            data, err = read_workflow(p)
+            if not err and not is_ui_graph(data) and not has_subgraph(data):
+                return p
+    return None
+
+
 def api_node_count(api):
     """数一份图里的节点数。
 

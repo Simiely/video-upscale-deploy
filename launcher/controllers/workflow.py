@@ -29,15 +29,38 @@ class WorkflowController:
         self.cur_src = None       # 当前选中的本地/扫描工作流原名
 
     # ---------------------------------------------------------------- 选择 / 扫描
-    def names(self):
-        """下拉的显示名：内置方案 → 目录并入的 → 本次加载过的，别名覆盖原名。"""
-        names = [w["name"] for w in self.workflows]
-        names += list(self.local)
-        names += [n for n in self.scanned if n not in self.local]
-        return [self.alias.get(n, n) for n in names]
+    def names(self, engine=None):
+        """下拉的显示名：内置方案 → 本次加载的 → 目录并入的，别名覆盖原名。
+
+        engine 非空时按左侧导航过滤：内置方案看 wf["engine"]，扫描到的按文件名里的
+        引擎关键字判断；用户手动「加载 .json」的始终保留（那是显式选择）。
+        """
+        if engine:
+            out = [w["name"] for w in self.workflows if w.get("engine") == engine]
+        else:
+            out = [w["name"] for w in self.workflows]
+        scanned = [n for n in self.scanned if n not in self.local]
+        if engine:
+            scanned = [n for n in scanned if self.engine_of(n) in (None, engine)]
+        out += list(self.local) + scanned
+        return [self.alias.get(n, n) for n in out]
+
+    def engine_of(self, name):
+        """按文件名猜引擎（MiniMax / FlashVSR / SeedVR2）；猜不出返回 None。"""
+        low = str(name or "").lower()
+        for eng in ("flashvsr", "seedvr2", "minimax"):
+            if eng in low:
+                return eng
+        return None
 
     def alias_of(self, name):
         return self.alias.get(name, name)
+
+    def clear_selection(self):
+        """切换引擎后原选择不属于新清单时，把选中态一并清掉。"""
+        self.loaded_api = None
+        self.active_id = None
+        self.cur_src = None
 
     def active_wf(self):
         return next((w for w in self.workflows if w["id"] == self.active_id), None)
@@ -140,6 +163,15 @@ class WorkflowController:
         API 图原样深拷贝；UI 格式先转换 —— 转换结果按 key 缓存，同一条工作流只转一回。
         返回 (图 or None, 原因)。
         """
+        # 子图实例（class/type 是 UUID）转换不了；同名目录里若有 API 版本，直接换用它
+        if rt.has_subgraph(data):
+            p = rt.find_api_sibling(self.config, key)
+            if p:
+                api, err = rt.load_api(p)
+                if not err:
+                    self.log("[工作流] 「%s」含子图实例，已改用同名 API 版本：%s"
+                             % (key, os.path.basename(p)), "warn")
+                    return copy.deepcopy(api), ""
         if not rt.is_ui_graph(data):
             return copy.deepcopy(data), ""
         if key and key in self.api_cache:

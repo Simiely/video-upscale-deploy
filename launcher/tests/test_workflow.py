@@ -119,6 +119,38 @@ class TestLoadVideoInput(unittest.TestCase):
         self.assertIn("素材不存在", err)
 
 
+class TestSubgraph(unittest.TestCase):
+    def test_UI图认得出子图实例(self):
+        self.assertTrue(rt.has_subgraph(
+            {"nodes": [{"type": "79dd8a95-ce9d-4c14-b264-2162e8bec5ce"}]}))
+
+    def test_普通API图不误判(self):
+        self.assertFalse(rt.has_subgraph(
+            {"1": {"class_type": "LoadVideo", "inputs": {}}}))
+
+
+class TestEngineFilter(unittest.TestCase):
+    def _ctl(self):
+        from controllers.workflow import WorkflowController
+        return WorkflowController(
+            {}, [{"id": "f1", "engine": "flashvsr", "name": "FlashVSR · 2x"},
+                 {"id": "s1", "engine": "seedvr2", "name": "SeedVR2 · 1080p"}],
+            config_path="", log=lambda *a, **k: None, jobs=None,
+            comfy_alive=lambda: False)
+
+    def test_按引擎过滤内置与扫描项(self):
+        c = self._ctl()
+        c.scanned = {"FlashVSR-放大2x.json": None, "SeedVR2-1080p.json": None,
+                     "随手存.json": None}
+        self.assertEqual(c.names("flashvsr"),
+                         ["FlashVSR · 2x", "FlashVSR-放大2x.json", "随手存.json"])
+
+    def test_手动加载的图不分引擎都可见(self):
+        c = self._ctl()
+        c.local = {"MiniMax-H3-I2V.json": {}}
+        self.assertIn("MiniMax-H3-I2V.json", c.names("flashvsr"))
+
+
 class TestApplyOutputDir(unittest.TestCase):
     def test_换目录保留文件名(self):
         api = {"1": {"class_type": "SaveVideo",
