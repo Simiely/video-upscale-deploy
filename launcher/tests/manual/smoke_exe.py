@@ -25,7 +25,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAUNCHER = os.path.dirname(os.path.dirname(HERE))
 EXE = os.path.join(LAUNCHER, "dist", "ComfyUI启动器.exe")
-KEYWORD = "ComfyUI"
+KEYWORD = "ComfyUI 启动器"     # 必须带“启动器”：资源管理器标题里也会出现 ComfyUI 路径
 
 u32 = ctypes.windll.user32
 g32 = ctypes.windll.gdi32
@@ -141,7 +141,11 @@ def main():
         except Exception as exc:
             print("截图跳过：%r" % (exc,))
 
-    p.terminate()
+    # 单文件 exe 是「引导进程 + 子进程」两段：只 terminate 父进程会留下子进程，
+    # 下次打包会锁住 dist。必须按进程树收拾。
+    subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                   creationflags=0x08000000)
     try:
         p.wait(timeout=10)
     except subprocess.TimeoutExpired:

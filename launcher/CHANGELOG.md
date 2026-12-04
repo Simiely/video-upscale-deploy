@@ -2,6 +2,32 @@
 
 本文件记录本项目的版本变更。格式：版本号 + 日期 + 变更分类。
 
+## v1.8.0 · 2026-12-04
+
+**去掉所有推送功能：启动器只做服务、配置、部署与工作流管理，运行统一在 ComfyUI 左下角「工作流」里。**
+
+### 移除
+- 引擎卡的「推送 / 运行 / 加入队列」按钮与右栏对应动作全部删除；启动器不再向
+  ComfyUI `/prompt` 提交任何任务、不再建队列、不再预检与转换工作流
+- 画布桥接整条链路删除：`桥接资源.py`、`pending.json`、`video-launcher-bridge`
+  自动安装、`load_to_comfy` / `install_bridge` / `bridge_ready` 全部移除
+- UI→API 转换与素材注入（`ui_to_api` / `apply_*` / `stage_video` / 抽首帧 /
+  `object_info` 预检）一并删除，启动器不再连 ComfyUI 读节点定义
+- `WorkflowController` 只保留扫描 / 选择 / 读取 / 备注
+
+### 工作流
+- 工作流卡新增整行「打开工作流文件夹（拖进 ComfyUI 画布）」：直接打开
+  `<ComfyUI>/user/default/workflows`，把 `.json` 拖进 ComfyUI 画布即可使用
+- 部署「恢复」只铺 **UI 格式** 工作流（画布能直接打开），不再加 `[API] ` 前缀、
+  同名已存在则跳过；API 图不铺、不参与清单判定
+- 本机工作流目录里 16 份画布打不开的 API / 坏图移到 `E:\VideoUpscale\api-workflows-backup`，
+  目录只留 12 份可打开的 UI 图
+
+### 验证
+- 133 个 unittest 全过（推送 / 预检 / 转换相关用例随功能删除）
+- 实测：启动器可正常构造；选中 `FlashVSR-放大2x-提速.json` 显示 5 节点；
+  「打开文件夹」能打开工作流目录
+
 ## v1.7.14 · 2026-12-04
 
 **推送 = 拖入：新增「推到画布」按钮，只加载不执行、不碰素材。**

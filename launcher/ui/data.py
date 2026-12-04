@@ -7,11 +7,10 @@ import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import messagebox
 
-from ui.controls import RButton
 from ui.dialogs import HINTS, ask_text
 from ui.theme import (
     S, f, CARD, BORDER, TXT, TXT2,
-    BLUE, AMBER, TEAL, DARKTX,
+    BLUE, AMBER, DARKTX,
 )
 
 
@@ -148,22 +147,14 @@ class WorkflowDetail(tk.Frame):
       * engines   = 引擎元数据表（color / label），由主文件传入 —— 本模块不 import 业务代码
       * nodes     = 节点数（内置方案传 len(steps)，本地传解析出的节点数）
       * on_change = 内容变了（高度跟着变）时回调，供业务层重排上排高度
-      * on_push   = 点「推送 / 加入队列」时回调，参数 to_queue（True = 入队）
-      * on_load   = 点「加载到画布」时回调（v1.2.17：经桥接扩展载入 ComfyUI 画布，不执行）
-      * on_alias  = 点「备注」时回调（v1.2.14，只对本地工作流显示；内置方案名是
-                    精修过的文案，不允许改）
       * alias     = 备注名：显示名换成它，原名照旧出现在"已从本地加载"一行里
     """
 
     def __init__(self, master, *, engines, outer=CARD, nodes=None,
-                 on_change=None, on_push=None, on_load=None, on_alias=None,
-                 wf=None, local_name=None):
+                 on_change=None, wf=None, local_name=None):
         super().__init__(master, bg=outer)
         self._engines = engines or {}
         self.on_change = on_change
-        self.on_push = on_push
-        self.on_load = on_load
-        self.on_alias = on_alias
         self.nodes = nodes
         self.show(wf, local_name)
 
@@ -236,30 +227,6 @@ class WorkflowDetail(tk.Frame):
             tk.Label(cell, text=lab + " ", bg=_INNER, fg=TXT2, font=f(8)).pack(side="left")
             tk.Label(cell, text=val, bg=_INNER, fg=TXT, font=f(8, True)).pack(side="left")
 
-        # 动作按钮两行网格。语义对齐「拖入 ComfyUI」：
-        # 推送到画布 = 只加载不执行（不需要素材）；运行 = 提交任务（才涉及素材）。
-        acts = tk.Frame(pad, bg=_INNER)
-        acts.pack(fill="x", pady=(S(10), 0))
-        acts.columnconfigure(0, weight=1)
-        acts.columnconfigure(1, weight=1)
-        RButton(acts, text="推送到画布", command=self._load,
-                fill=TEAL, fg=DARKTX, border=None, outer=_INNER, font=f(9), pady=6,
-                stretch=True).grid(row=0, column=0, sticky="ew", padx=(0, S(4)))
-        RButton(acts, text="运行", command=lambda: self._push(False),
-                fill="transparent", fg=TXT, border=BORDER, outer=_INNER,
-                font=f(9), pady=6, stretch=True).grid(row=0, column=1, sticky="ew")
-        queue_btn = RButton(acts, text="加入队列", command=lambda: self._push(True),
-                            fill="transparent", fg=TXT, border=BORDER, outer=_INNER,
-                            font=f(9), pady=6, stretch=True)
-        if local_name and self.on_alias:
-            queue_btn.grid(row=1, column=0, sticky="ew", padx=(0, S(4)), pady=(S(6), 0))
-            RButton(acts, text="备注", command=self.on_alias,
-                    fill="transparent", fg=TXT, border=BORDER, outer=_INNER,
-                    font=f(9), pady=6, stretch=True).grid(row=1, column=1, sticky="ew",
-                                                          pady=(S(6), 0))
-        else:
-            queue_btn.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(S(6), 0))
-
         # v1.2.22：盒子高度按内容长，**只增不减**。
         # 原来写死 WF_DETAIL_H=336，「SeedVR2 · 极致 2160」实测要 367px → 第三行按钮被切掉，
         # 只剩一条上边框露在盒底（用户报的"UI 有被裁切的部分"就是这个）。
@@ -269,14 +236,6 @@ class WorkflowDetail(tk.Frame):
         if need > int(box.cget("height")):
             box.configure(height=need)
         self._changed()
-
-    def _push(self, to_queue):
-        if self.on_push:
-            self.on_push(to_queue)
-
-    def _load(self):
-        if self.on_load:
-            self.on_load()
 
     def _changed(self):
         if self.on_change:

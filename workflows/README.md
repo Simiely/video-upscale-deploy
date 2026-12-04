@@ -50,13 +50,13 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 | 文件 | 效果 | 输入 | 适用 |
 |---|---|---|---|
 | [MiniMax/MiniMax-H3-文生视频T2V.json](MiniMax/MiniMax-H3-文生视频T2V.json) | 提示词 → 视频 | 纯文本 | 没素材，直接生成 |
-| [MiniMax/MiniMax-H3-图生视频I2V.json](MiniMax/MiniMax-H3-图生视频I2V.json) | 首帧图 → 视频 | 1 张图 | 有参考首帧（启动器会自动从所选视频抽首帧）|
+| [MiniMax/MiniMax-H3-图生视频I2V.json](MiniMax/MiniMax-H3-图生视频I2V.json) | 首帧图 → 视频 | 1 张图 | 有参考首帧 |
 
 > **两份是同一张图的两种模式**：I2V 比 T2V 多一个 `LoadImage` 节点接进子图实例的
 > `first_frame`（不接 = 文生视频，接上 = 图生视频，内部 `ComfySwitchNode` 自动切）。
 >
-> 启动器里这 11 份都可「推送执行」；「加载到画布」用的是 ComfyUI 画布原件
-> （`C:\AI\ComfyUI\user\default\workflows\` 下同名同档的 UI 格式图）。
+> 这些是 API 格式图，供脚本执行；启动器 v1.8.0 起不再推送，只负责列出并打开
+> ComfyUI 工作流目录里可打开的 UI 格式图，运行统一在 ComfyUI 左下角「工作流」里进行。
 
 ### 命名对照（2026-10-14 改名）
 

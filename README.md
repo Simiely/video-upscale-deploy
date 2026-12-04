@@ -124,7 +124,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 | [docs/问题记录/](docs/问题记录/) | 开发者 | 24 条踩坑，一坑一篇（编码 / 档位名 / 权重 / 编码器 / 代理…） |
 | [docs/MiniMax-H3-使用指南.md](docs/MiniMax-H3-使用指南.md) · [16G 实测](docs/MiniMax-H3-实测-路线B-4070TiSuper16G.md) | H3 使用者 | 三路线对比 / 决策树 / 下载清单 / 参数 / 排错；16G 单机实测 3 分 13 秒/条 |
 | [docs/MiniMax-H3-DEVELOPMENT.md](docs/MiniMax-H3-DEVELOPMENT.md) · [参考 4 份](docs/MiniMax-H3-参考/) | H3 开发者 | 8 条 H3 专属坑（加载被杀、int8 慢 3 倍、NVFP4、GGUF）；选型视频要点 / 逐字稿 / 风险 |
-| [workflows/SeedVR2-画布原件/](workflows/SeedVR2-画布原件/) | 图形界面用户 | 2 份 UI 格式画布原件（原 `seedvr2-local-deploy`），日常执行仍用 API 图 |
+| [workflows/SeedVR2-画布原件/](workflows/SeedVR2-画布原件/) | 图形界面用户 | 2 份 UI 格式画布原件（原 `seedvr2-local-deploy`），拖进 ComfyUI 画布即用 |
 | `docs/SeedVR2-AGENTS-历史快照.md` · `docs/MiniMax-H3-AGENTS-历史快照.md` | 追溯 | 两个已归档子仓的 AGENTS 原样快照（当时精确版本 / 约定 / 基线） |
 | [AGENTS.md](AGENTS.md) | AI / 未来的你 | 技术栈精确版本、关键坑、约定、常用命令 |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 开发者 | 项目概览、架构索引、关键问题索引（一坑一篇） |

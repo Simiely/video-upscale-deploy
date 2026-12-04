@@ -142,7 +142,7 @@ if __name__ == "__main__":
 
 
 class TestRestoreWorkflows(unittest.TestCase):
-    """「恢复」铺的是 API 图，ComfyUI 目录里的同名文件是画布原件 —— 撞名会毁数据。"""
+    """「恢复」只铺 UI 格式工作流：画布能直接打开；API 图不铺、同名原件不覆盖。"""
 
     def setUp(self):
         base = tempfile.mkdtemp()
@@ -151,33 +151,39 @@ class TestRestoreWorkflows(unittest.TestCase):
         self.comfy = os.path.join(base, "comfy")
         self.wfdir = os.path.join(self.comfy, "user", "default", "workflows")
         os.makedirs(self.wfdir)
-        self.fn = "FlashVSR-放大2x-有声素材.json"
-        with open(os.path.join(self.dep, "workflows", self.fn), "w", encoding="utf-8") as fh:
-            json.dump({"1": {"class_type": "X"}}, fh)                     # API 格式
-        self.canvas = os.path.join(self.wfdir, self.fn)
+        self.api_fn = "FlashVSR-放大2x-有声素材.json"
+        with open(os.path.join(self.dep, "workflows", self.api_fn), "w",
+                  encoding="utf-8") as fh:
+            json.dump({"1": {"class_type": "X"}}, fh)               # API：不铺
+        self.ui_fn = "FlashVSR-放大2x-提速.json"
+        with open(os.path.join(self.dep, "workflows", self.ui_fn), "w",
+                  encoding="utf-8") as fh:
+            json.dump({"nodes": [], "links": []}, fh)               # UI：要铺
+        self.canvas = os.path.join(self.wfdir, self.api_fn)
         with open(self.canvas, "w", encoding="utf-8") as fh:
-            json.dump({"nodes": [], "links": []}, fh)                     # 画布原件（UI 格式）
-        self.canvas_bytes = open(self.canvas, "rb").read()
+            json.dump({"nodes": [], "links": []}, fh)               # 目录里已有同名原件
+        with open(self.canvas, "rb") as fh:
+            self.canvas_bytes = fh.read()
         self.cfg = {"deploy_root": self.dep, "comfy_dir": self.comfy}
 
-    def test_铺出来的文件带前缀(self):
+    def test_只铺UI图(self):
         copied, _skipped, _msg = dw.restore_workflows(self.cfg)
         self.assertEqual(copied, 1)
-        self.assertTrue(os.path.exists(
-            os.path.join(self.wfdir, dw.WORKFLOW_PREFIX + self.fn)))
+        self.assertTrue(os.path.exists(os.path.join(self.wfdir, self.ui_fn)))
 
     def test_画布原件一字节不动(self):
         dw.restore_workflows(self.cfg)
-        self.assertEqual(open(self.canvas, "rb").read(), self.canvas_bytes)
+        with open(self.canvas, "rb") as fh:
+            self.assertEqual(fh.read(), self.canvas_bytes)
 
     def test_再点一次是幂等跳过(self):
         dw.restore_workflows(self.cfg)
         copied, skipped, _msg = dw.restore_workflows(self.cfg)
         self.assertEqual((copied, skipped), (0, 1))
 
-    def test_清单判定认前缀名(self):
+    def test_清单判定只认UI图(self):
         rows = {r[0]: r for r in dw.deploy_inventory(self.cfg)}
-        self.assertEqual(rows["workflows"][2], "缺失")        # 只有画布原件，没有带前缀的 API 图
+        self.assertEqual(rows["workflows"][2], "缺失")        # 提速图还没铺
 
     def test_画布原件目录不参与部署(self):
         sub = os.path.join(self.dep, "workflows", "SeedVR2-画布原件")
@@ -186,7 +192,7 @@ class TestRestoreWorkflows(unittest.TestCase):
                   encoding="utf-8") as fh:
             json.dump({"nodes": []}, fh)
         self.assertNotIn("seedvr2_upscale_1080p.json", dw.workflow_files(self.cfg))
-        self.assertEqual(dw.workflow_files(self.cfg), [self.fn])
+        self.assertEqual(dw.workflow_files(self.cfg), [self.ui_fn])
         dw.restore_workflows(self.cfg)
         rows = {r[0]: r for r in dw.deploy_inventory(self.cfg)}
         self.assertEqual(rows["workflows"][2], "就绪")

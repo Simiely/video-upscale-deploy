@@ -24,7 +24,8 @@ def _session_locked():
     try:
         import subprocess
         out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq LogonUI.exe", "/NH"],
-                             capture_output=True, text=True, timeout=5,
+                             capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=5,
                              creationflags=0x08000000)
         return "LogonUI.exe" in (out.stdout or "")
     except Exception:
@@ -94,9 +95,8 @@ def main():
     # 4) 三张引擎表单都能建（拆 engine_forms 后宿主协议要接全）
     app._select_nav("seedvr2", scroll=False)
     root.update_idletasks()
-    check(app.sv_res.value == "跟随" and app.sv_out is not None
-          and app.sv_out.get() == "" and app.card_wf is not None,
-          "SeedVR2 表单默认值正确（工作流优先 / 短边跟随 / 输出留空）")
+    check(app.card_wf is not None and app._run_btn is None,
+          "SeedVR2 表单只有工作流选择，没有运行按钮（v1.8.0）")
 
     app._select_nav("minimax", scroll=False)
     root.update_idletasks()
@@ -105,12 +105,14 @@ def main():
     app.mm_prompt.insert("end", " 冒烟提示词")
     app._select_nav("flashvsr", scroll=False)
     root.update_idletasks()
-    check(app.fv_scale.value == "跟随" and app.fv_out is not None
-          and app.fv_out.get() == "" and app.card_wf is not None,
-          "FlashVSR 表单默认值正确（工作流优先 / 倍数跟随 / 输出留空）")
+    check(app.card_wf is not None and app._run_btn is None,
+          "FlashVSR 表单只有工作流选择，没有运行按钮（v1.8.0）")
+    check(hasattr(app, "_open_wf_dir"), "工作流卡接上「打开文件夹」")
     app._select_nav("minimax", scroll=False)
     root.update_idletasks()
     check("冒烟提示词" in app._mm_prompt_text(), "切走再切回不丢提示词")
+    check(app._run_btn is not None and "ComfyUI" in app._run_btn._text,
+          "MiniMax 只留「打开 ComfyUI 网页」")
     app._select_nav("flashvsr", scroll=False)
     root.update_idletasks()
 

@@ -2,15 +2,15 @@
 
 ## 项目概览
 
-Python GUI，管理本地三套视频 AI 方案。定位是**编排器**：自己不做推理，只负责「拉服务 / 传参调脚本 / 回传日志」。
+Python GUI，管理本地三套视频 AI 方案。定位是**管理台**：自己不做推理、也不提交任务，只负责「拉服务 / 管理工作流 / 回传服务日志」，运行统一在 ComfyUI 左下角「工作流」里进行。
 
 - 组成（v1.7.0 起为 3 个包 + 若干单文件，零第三方依赖）：
   - `视频方案启动器.py` —— 配置 + 界面装配（版本号常量 `APP_VER` 在这里，窗口标题带它）
-  - `controllers/` —— 后台控制器：`jobs`（任务去重）/ `service`（服务启停）/ `deploy`（部署）/ `tasks`（批量任务）/ `workflow`（工作流推送）
+  - `controllers/` —— 后台控制器：`jobs`（任务去重）/ `service`（服务启停）/ `deploy`（部署）/ `tasks`（批量任务）/ `workflow`（工作流库：扫描 / 选择 / 读取 / 备注）
   - `state.py` —— 共享运行状态与纯函数（`ServiceState` / `parse_probe`）
   - `ui/` —— 深色自绘控件与主题：`base` / `containers` / `controls` / `data` / `dialogs` / `engine_forms` / `theme` / `widgets/`；`ui_kit.py` 只做兼容门面
   - `运行时/` —— 与界面无关的运行时支撑：`基础` / `日志` / `配置` / `环境` / `进程` / `工作流`；`__init__.py` 再导出全部旧名字
-  - `提示词.py` / `部署清单.py` / `部署下载.py` / `部署卡.py` / `桥接资源.py` —— 提示词、部署清单 / 下载与桥接资源
+  - `提示词.py` / `部署清单.py` / `部署下载.py` / `部署卡.py` —— 提示词、部署清单 / 下载与部署卡
   - `assets/` —— 应用图标（`launcher-icon.svg` / `launcher.png` / `launcher.ico`）
   - `verify_deploy.py` —— 清单逻辑自检，**不参与打包**
 - 界面：深色 Fluent **三栏控制台**，蓝本为分支 `ui-redesign` 的 `redesign/video_launcher_sidebar.html`
@@ -42,25 +42,16 @@ main()
      │   ├─ _select_nav(key, scroll=True)  切引擎（重绘引擎卡）+ 滚到引擎卡（scroll=False 只切不滚）
      │   ├─ _scroll_to(widget)  按控件 y 换算 yview_moveto
      │   └─ _flash_wf()         引擎卡里的「工作流选择在右栏上方 ↑」→ 描边闪烁提示位置
-     ├─ 服务控制 / 批量任务（v1.7.0 起在 controllers/service.py 与 controllers/tasks.py）
+     ├─ 服务控制（v1.7.0 起在 controllers/service.py）
      │   ├─ svc_start / svc_restart / svc_stop / svc_stop_queue / open_web
-     │   └─ _run_ps / _task_reader / run_flashvsr / run_seedvr2 等
-     ├─ 工作流
+     │   └─ _probe_loop / _probe_once（5 秒刷新状态与显存）
+     ├─ 工作流（v1.8.0 起只管理，运行在 ComfyUI 左下角「工作流」）
      │   ├─ _scan_wf_dir()     启动扫描 ComfyUI 工作流目录，.json 全部并入下拉（v1.2.14）
-     │   ├─ _rescan_wf_dir()   「刷新」：重扫目录 + 清 /object_info 与转换缓存
-     │   ├─ _on_wf_select()    下拉选中（显示名反查原名）：内置 → _local_wfs → 目录并入项（惰性读）
-     │   ├─ _use_local()       把一份本地图设为当前方案（下拉选中 / 刚加载 共用）
-     │   ├─ _preheat_api()     后台线程：选中外就提前转换 UI 图（_object_info + ui_to_api）
-     │   ├─ _ready_api()       推送前把图备成 API 格式：API 图深拷贝；UI 图转换（两级缓存）
-     │   ├─ _load_wf_json()    选本地 .json → read_workflow → 登记进 _local_wfs + 追加进下拉
-     │   ├─ _wf_names()        下拉显示名 = 内置 + 已加载 + 已并入，别名覆盖原名
-     │   ├─ _wf_alias_edit()   「备注」弹窗改名，落盘 CONFIG["wf_alias"]（v1.2.14）
-     │   ├─ _push_wf()         编排：探活 → 取图 → POST /prompt（成功/失败各一行日志）
-     │   └─ _api_for()         备好要提交的图：本地图优先（先过 _ready_api 转换），
-     │                         内置方案按 pick_api 读绑定的图（v1.2.15 起六套全绑），
-     │                         apply_input 换素材路径、apply_input_image 换 I2V 首帧、
-     │                         apply_patch 覆盖方案参数
-     │                         否则读方案绑定的图 + 覆盖参数；两条来源都先把素材换成界面选的输入
+     │   ├─ _rescan_wf_dir()   「刷新」：重扫目录
+     │   ├─ _open_wf_dir()     「打开文件夹」：打开 user/default/workflows，供拖入画布
+     │   ├─ _on_wf_select()    下拉选中（显示名反查原名）：内置 → 本地 → 目录并入项（惰性读）
+     │   ├─ _load_wf_json()    选本地 .json → read_workflow → 登记进 local + 追加进下拉
+     │   └─ WorkflowController 扫描 / 选择 / 读取 / 备注（controllers/workflow.py）
      ├─ 日志
      │   ├─ log(msg, tag)      只往 logq 投递（后台线程也安全）；tag 为 None 时由 _tag_for 判
      │   ├─ _drain_log()       主线程心跳（150ms）：排空 logq + uiqueue，try/finally 保证重排程
