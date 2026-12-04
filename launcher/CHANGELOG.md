@@ -19,6 +19,7 @@
 - 新增 `assets/launcher-icon.svg`、`launcher.png`、`launcher.ico`（16/24/32/48/64/128/256）
 - `ui/branding.py`：源码与 PyInstaller 单文件两种路径都能定位图标；缺失或 Tk 不认时静默跳过
 - `VideoLauncher.spec`：`icon=` 设置 exe 图标，`datas` 把 ico 带进单文件包
+- 新增 4 篇问题记录并更新索引（16px 图标 / Temp 遮蔽标准库 / onefile 父 PID / PrintWindow 全黑）
 
 ### 性能
 - 本机两次 13 轮冷进程采样（HEAD → 当前）：`import 运行时` +0.6~3.8ms；启动器完整 import +4~7ms；

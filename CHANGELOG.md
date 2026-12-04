@@ -14,6 +14,7 @@
   服务启停与批量任务分别交给 ServiceController / TaskController
 - 新增应用图标 `assets/launcher-icon.svg` / `launcher.png` / `launcher.ico`（16–256 七档）；
   `ui/branding.py` 在建窗时设置标题栏 / 任务栏图标，`VideoLauncher.spec` 同时写入 exe 图标与 `datas`
+- 知识库：新增 4 篇问题记录（16px 图标 / Temp 遮蔽标准库 / onefile 父 PID / PrintWindow 全黑），索引 18→22
 - 性能（本机两次 13 轮冷进程采样，HEAD → 当前）：`import 运行时` +0.6~3.8ms；启动器完整 import +4~7ms；
   建窗完成 +15~17ms（约 +3~3.5%）；模块数 194→218。相对服务启动 / 模型加载的秒级耗时可忽略
 - 验收：launcher 145 例、smoke_ui 13 项、verify_deploy 15/15、VisualEnhancer 20 例、
