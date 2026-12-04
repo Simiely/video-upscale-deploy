@@ -8,6 +8,10 @@
 2. **仓库里不得存 CRLF**：`core.autocrlf` 是本地配置、跟克隆时机有关，
    两个副本会不一致（2026-10-30 就因此把 25 个文件误判成"不同"）。
    规则写在根 `.gitattributes`，这里做兜底断言。
+3. **四件套门面不得超过行数阈值**（单项目规范 §七）：README / AGENTS 150 行、
+   DEVELOPMENT 200 行，CHANGELOG 不设限。本仓是 link-only profile、`include` 为空，
+   repo-kit 只硬查 AGENTS，其余阈值原本靠人记 —— 2026-12-04 审计时 README
+   已长到 155 行没人发现。这里一并断言。
 
 退出码 0 = 全部通过；1 = 有违规（CI 会红）。
 """
@@ -18,6 +22,10 @@ import sys
 from pathlib import Path
 
 BOM = b"\xef\xbb\xbf"
+
+# 门面阈值：单项目规范 §七「生长式拆分规则」
+FACADE_LIMITS = {"README.md": 150, "AGENTS.md": 150, "DEVELOPMENT.md": 200}
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def tracked_files(pattern=None):
@@ -72,9 +80,33 @@ def check_eol():
     return not bad
 
 
+def check_facade():
+    """四件套的体量阈值。超了要拆，不是「以后再整理」。"""
+    bad = []
+    for name, limit in FACADE_LIMITS.items():
+        p = ROOT / name
+        if not p.exists():
+            bad.append((name, 0, limit))
+            continue
+        n = len(p.read_text(encoding="utf-8-sig").splitlines())
+        if n > limit:
+            bad.append((name, n, limit))
+    print("门面行数：检查 %d 个文件，违规 %d 个" % (len(FACADE_LIMITS), len(bad)))
+    for name, n, limit in bad:
+        if n == 0:
+            print("  [缺失] %s" % name)
+        else:
+            print("  [超阈值] %s = %d 行 > %d 行（单项目规范 §七，需拆分）"
+                  % (name, n, limit))
+    return not bad
+
+
 def main():
+    # git ls-files 只认 cwd 所在的仓库；从任意目录调用都按仓库根解释路径
+    os.chdir(ROOT)
     ok = check_bom()
     ok = check_eol() and ok
+    ok = check_facade() and ok
     print("\n结果：", "通过" if ok else "有违规")
     return 0 if ok else 1
 

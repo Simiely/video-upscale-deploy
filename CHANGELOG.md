@@ -54,6 +54,43 @@
 - 文档：`launcher/README.md` 的界面图与上手步骤同步；`launcher/CHANGELOG.md` 记 v1.7.1
 - 验收：145 个 unittest 全过、`smoke_ui` 全过、打包后 `smoke_exe` PASS（窗口 v1.7.1）
 
+## 仓库 · 2026-12-04 · repo-kit 2.10.0 / 规范 3.0.0 升级 + 合规审计
+
+- kit **2.9.0 → 2.10.0**，spec **2.1.4 → 3.0.0**。规范跨主版本落后时
+  `check_spec` 报 `SPEC_OUTDATED`（ERROR），所以升级不是可选项：换上 2.10.0 的校验器，
+  锁里的 `spec_version` 就必须是 3.0.0
+- **安装器不能自更新**——它只把自己的哈希写进锁（`$files['tools/update-repo-kit.ps1']
+  = Get-Sha256 $PSCommandPath`），从不覆盖自身。升级顺序：先从
+  `knowledge-base/模板库/repo-kit/tools/` 手工拷一份覆盖，再跑
+  `pwsh tools/update-repo-kit.ps1 -Source <kit源> -Profile link-only`；
+  中间那次 `-Check` 报 `DRIFT tools/update-repo-kit.ps1` 属预期
+- `schema/taxonomy.json` 的 `version` 同步为 2.10.0；仓库自有配置
+  （`include` / `frontmatter_exempt` / `generated_files`）**未动**
+- 2.10.0 的 pitfall v2（`symptoms` / `silence` / `scope` / `triggers` / `covers` /
+  `legacy_ref`）与 5 个 `PITFALL_*` 校验对本仓零命中：link-only、`include` 为空、
+  `pages=0`，升级当天零拦截
+- 合规审计（对照单项目规范 3.0.0 与 REPO_STANDARD）修复：
+  - **README 155 → 149 行**（§七阈值 150）：删掉与文档索引重复的「目录结构」小节、
+    H3 四行文档并成两行
+  - README 两处**事实错误**：踩坑「18 条」→ **22 条**；「没上 GitHub Actions」→
+    CI 早在跑（`.github/workflows/repo-check.yml`，2026-11-19 接入）
+  - **AGENTS.md 末尾悬空小节**：`## 启动器（launcher/）` 下只剩一句「以下接自……」，
+    正文在 v1.7.0 收尾时删漏；改为指向 `@launcher/AGENTS.md`
+  - **DEVELOPMENT.md 问题索引补 4 条**（16px 图标 / Temp 遮蔽标准库 / PyInstaller 父 PID /
+    PrintWindow 全黑），18 → **22 条**，与 `docs/问题记录/` 对齐
+  - **`docs/目录结构.md` 重写**：原树停在 18 条踩坑，缺 `docs/MiniMax-H3-*` 7 篇、
+    `docs/版本历史.md`、`docs/交接-缺失下载部署.md`、`tools/`、`schema/`、`.github/`、
+    `versions.json`、`版本管理.ps1`、`workflows/SeedVR2-画布原件/`；04 测试数 17 → 20
+  - **`tools/check_text.py` 新增四件套行数断言**（README / AGENTS 150 行、
+    DEVELOPMENT 200 行）：本仓 link-only 的 `include` 为空，repo-kit 只硬查 AGENTS，
+    其余阈值此前靠人记——README 长到 155 行没人发现
+  - **CI 覆盖补齐**：触发路径加 `**/*.ps1`、`**/*.py`、`.gitattributes`（此前改根目录
+    `.ps1` 不触发任何检查）；新增 PowerShell 语法步骤 `check_ps.ps1`
+    （规范要求自有机检必须进 CI，它此前只在 `发版.py` 里跑）
+  - `docs/问题记录/index.md` 去掉写死的「规范 2.1.4」，改引 §七
+- 验收：`REPO CHECK: PASS`、`check_text` 通过（门面 3 文件 0 违规）、
+  `check_ps` 通过、`KIT LOCK: PASS (v2.10.0, spec=3.0.0, profile=link-only)`
+
 ## 仓库 · 2026-12-04 · 启动器 v1.7.0：三包拆分 + 应用图标
 
 - `launcher/运行时.py`（1384 行 / 非空 1177）→ `launcher/运行时/` 包：基础 / 日志 / 配置 / 环境 / 进程 / 工作流；

@@ -126,4 +126,4 @@ python -m PyInstaller --clean --noconfirm VEHelper.spec
 
 ## 启动器（launcher/）
 
-（以下接自 launcher/AGENTS 基线，起点 v1.4.0）
+启动器有独立规则、版本基线与 CHANGELOG，动 `launcher/` 前先读 @launcher/AGENTS.md。

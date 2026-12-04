@@ -111,10 +111,6 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 
 **路径约定 / ComfyUI 输出落点 / 图形界面连线表**见 [docs/使用指南.md](docs/使用指南.md) 的「三、目录与路径约定」与「五、图形界面连线表」；改 `common.ps1` 顶部两个变量，所有脚本自动跟着走。
 
-## 目录结构
-
-逐文件注释的完整目录树见 [docs/目录结构.md](docs/目录结构.md)。
-
 ## 文档索引
 
 | 文档 | 给谁看 | 内容 |
@@ -126,10 +122,8 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 | [docs/目录结构.md](docs/目录结构.md) | 使用者 / 开发者 | 逐文件注释的完整目录树 |
 | [docs/架构.md](docs/架构.md) | 开发者 | 组件职责、`common.ps1` 能力、两条批量通道、关键设计决策、性能基准 |
 | [docs/问题记录/](docs/问题记录/) | 开发者 | 24 条踩坑，一坑一篇（编码 / 档位名 / 权重 / 编码器 / 代理…） |
-| [docs/MiniMax-H3-使用指南.md](docs/MiniMax-H3-使用指南.md) | H3 使用者 | 三路线对比 / 决策树 / 下载清单 / 参数 / 排错（原 `minimax-h3-local-deploy`） |
-| [docs/MiniMax-H3-实测-路线B-4070TiSuper16G.md](docs/MiniMax-H3-实测-路线B-4070TiSuper16G.md) | H3 使用者 | 16G 单机实测：3 分 13 秒/条 + 显存/内存峰值 + 无头运行 |
-| [docs/MiniMax-H3-DEVELOPMENT.md](docs/MiniMax-H3-DEVELOPMENT.md) | H3 开发者 | 8 条 H3 专属坑（加载被杀、int8 慢 3 倍、NVFP4 选型、GGUF 等） |
-| [docs/MiniMax-H3-参考/](docs/MiniMax-H3-参考/) | H3 使用者 | 选型视频要点 / 逐字稿 / 风险说明（4 份） |
+| [docs/MiniMax-H3-使用指南.md](docs/MiniMax-H3-使用指南.md) · [16G 实测](docs/MiniMax-H3-实测-路线B-4070TiSuper16G.md) | H3 使用者 | 三路线对比 / 决策树 / 下载清单 / 参数 / 排错；16G 单机实测 3 分 13 秒/条 |
+| [docs/MiniMax-H3-DEVELOPMENT.md](docs/MiniMax-H3-DEVELOPMENT.md) · [参考 4 份](docs/MiniMax-H3-参考/) | H3 开发者 | 8 条 H3 专属坑（加载被杀、int8 慢 3 倍、NVFP4、GGUF）；选型视频要点 / 逐字稿 / 风险 |
 | [workflows/SeedVR2-画布原件/](workflows/SeedVR2-画布原件/) | 图形界面用户 | 2 份 UI 格式画布原件（原 `seedvr2-local-deploy`），日常执行仍用 API 图 |
 | `docs/SeedVR2-AGENTS-历史快照.md` · `docs/MiniMax-H3-AGENTS-历史快照.md` | 追溯 | 两个已归档子仓的 AGENTS 原样快照（当时精确版本 / 约定 / 基线） |
 | [AGENTS.md](AGENTS.md) | AI / 未来的你 | 技术栈精确版本、关键坑、约定、常用命令 |
@@ -149,7 +143,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 
 - 所有参数名、模型文件名、缩放倍数限制均以各项目**官方源码**为准，核对结果见 [docs/使用指南.md](docs/使用指南.md) 的「本次修订记录」。
 - 本仓库只含部署脚本与文档，不含任何模型权重；权重由安装脚本从 HuggingFace 拉取。
-- **检查都在本地**：用例用 `python -m unittest discover -s launcher/tests`（VeHelper 那套在其子目录里跑）；发版时 `发版.py` 会自动跑两套、不过就中止；文字规范（`.ps1` BOM / index 行尾）用 `python tools/check_text.py`。没上 GitHub Actions —— 改 workflow 文件要求 PAT 带 `workflow` scope。
+- **检查分两层**：CI（`.github/workflows/repo-check.yml`）跑文档不变量、文字规范（`.ps1` BOM / index 行尾 / 四件套行数）、PowerShell 语法与 kit 锁；用例与打包在本地跑，`发版.py` 会自动跑两套、不过就中止。
 - **体积口径**：全仓库按 **1 GB = 10⁹ 字节**（HuggingFace 口径）书写，启动器界面同口径。
   Windows 资源管理器显示的是 **GiB（2³⁰）**，同一个文件会小约 7% —— 例如 H3 扩散模型在这里写
   20.97 GB，资源管理器里是 19.53 GiB。看到「少了 1.4 GB」时先换算单位，不是下漏了。
