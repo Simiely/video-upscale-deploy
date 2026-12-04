@@ -30,7 +30,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 |---|---|---|
 | [FlashVSR/FlashVSR-放大2x-有声素材.json](FlashVSR/FlashVSR-放大2x-有声素材.json) | `tiny-long` / 2× / `tiled_vae` 开 | **有音轨**的素材，产物带原声 |
 | [FlashVSR/FlashVSR-放大2x-无音轨素材.json](FlashVSR/FlashVSR-放大2x-无音轨素材.json) | `tiny-long` / 2× / `tiled_vae` 开 | **无音轨**的素材（断开了音频连线）|
-| [FlashVSR/FlashVSR-长视频2x-自动分段.json](FlashVSR/FlashVSR-长视频2x-自动分段.json) | 单节点 `WBLongVideoUpscale`，cap 141 帧自动分段 + ffmpeg 无损拼接 | **长视频**（几十分钟级）；整段进内存会崩，这个按段跑。**启动器不能替换素材**（无标准载入节点、输入路径写在节点里），要在 ComfyUI 里改路径手动跑 |
+| [FlashVSR/FlashVSR-长视频2x-自动分段.json](FlashVSR/FlashVSR-长视频2x-自动分段.json) | 单节点 `WBLongVideoUpscale`，cap 141 帧自动分段 + ffmpeg 无损拼接 | **长视频**（几十分钟级）；整段进内存会崩，这个按段跑。节点自带 `video` 绝对路径输入，启动器会像 `VHS_LoadVideoPath` 一样把所选素材换进去；节点自己写成品，不需要保存节点 |
 
 ### SeedVR2 · 目标分辨率型放大（指定短边像素，自动保持宽高比）
 

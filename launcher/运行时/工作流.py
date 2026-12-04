@@ -27,13 +27,17 @@ from 桥接资源 import BRIDGE_INIT, BRIDGE_JS, WF_UI_SOURCES, build_i2v_ui
 #   VHS_LoadVideoPath.video → 素材的**完整路径**
 #   LoadVideo.file         → ComfyUI input 目录下的**文件名**（语义不同，别混用，
 #                            所以这里只收"吃完整路径"的那两类；详见 DEVELOPMENT）
-API_INPUTS = (("VHS_LoadVideoPath", "video"), ("LoadVideoPath", "video"))
+#   WBLongVideoUpscale.video → 同样吃完整路径（长视频自动分段节点，自己写成品）
+API_INPUTS = (("VHS_LoadVideoPath", "video"), ("LoadVideoPath", "video"),
+              ("WBLongVideoUpscale", "video"))
 _API_INPUT_CLS = dict(API_INPUTS)
 # 原生 LoadVideo 只认 ComfyUI input 下的**文件名**，推之前要把素材放进去
 API_FILE_INPUTS = {"LoadVideo": "file"}
-# 保存节点：没有它的图推过去也看不到结果（纯片段 / 中途存的半张图）
+# 保存节点：没有它的图推过去也看不到结果（纯片段 / 中途存的半张图）。
+# WBLongVideoUpscale 自己把成品写进输出目录，算输出节点；object_info 里
+# 标了 output_node 的第三方节点由调用方另行识别（见 controllers/workflow.py）。
 API_SAVE_CLS = frozenset({"SaveVideo", "SaveVideoFFMPEG", "SaveAnimatedWEBP",
-                          "VHS_VideoCombine"})
+                          "VHS_VideoCombine", "WBLongVideoUpscale"})
 
 
 def api_dir(cfg):
@@ -145,6 +149,30 @@ def apply_input(api, video, file_name=None):
             node.setdefault("inputs", {})[API_FILE_INPUTS[cls]] = (
                 file_name or os.path.basename(v))
             n += 1
+    return n
+
+
+def apply_defaults(api, info):
+    """给缺失的**必填**输入补 object_info 里的 default。返回补了多少处。
+
+    前端保存 API 图时会把所有部件值都写进去；手写/旧版导出的图常漏掉后来新增的
+    输入（典型：WBLongVideoUpscale 加了 keep_segments），服务端不做默认值兜底，
+    直接 400。这里按节点定义补齐，等价于"用当前前端打开再保存一次"。
+    连线类必填（IMAGE 等）没有 default，补不了，交给 validate_prompt 报。
+    """
+    n = 0
+    for node in api.values():
+        if not isinstance(node, dict):
+            continue
+        spec = ((info or {}).get(node.get("class_type")) or {}).get("input") or {}
+        got = node.setdefault("inputs", {})
+        for name, defn in (spec.get("required") or {}).items():
+            if name in got:
+                continue
+            opts = _spec_opts(defn)
+            if "default" in opts:
+                got[name] = opts["default"]
+                n += 1
     return n
 
 
