@@ -151,6 +151,26 @@ class TestEngineFilter(unittest.TestCase):
         self.assertIn("MiniMax-H3-I2V.json", c.names("flashvsr"))
 
 
+class TestPushGuards(unittest.TestCase):
+    def _ctl(self):
+        from controllers.workflow import WorkflowController
+        return WorkflowController({}, [], config_path="",
+                                  log=lambda *a, **k: None, jobs=None,
+                                  comfy_alive=lambda: False)
+
+    def test_文生视频类没有素材节点也放行(self):
+        api = {"1": {"class_type": "SaveVideo", "inputs": {"filename_prefix": "x"}}}
+        got, why = self._ctl().api_for(api, None, r"D:\a.mp4", "k", "")
+        self.assertIsNotNone(got, why)
+        self.assertEqual(got["1"]["inputs"]["filename_prefix"], "x")
+
+    def test_连保存节点都没有则拦下(self):
+        api = {"1": {"class_type": "SomeNode", "inputs": {}}}
+        got, why = self._ctl().api_for(api, None, r"D:\a.mp4", "k", "")
+        self.assertIsNone(got)
+        self.assertIn("没有保存节点", why)
+
+
 class TestApplyOutputDir(unittest.TestCase):
     def test_换目录保留文件名(self):
         api = {"1": {"class_type": "SaveVideo",

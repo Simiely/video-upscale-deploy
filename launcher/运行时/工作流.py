@@ -31,6 +31,9 @@ API_INPUTS = (("VHS_LoadVideoPath", "video"), ("LoadVideoPath", "video"))
 _API_INPUT_CLS = dict(API_INPUTS)
 # 原生 LoadVideo 只认 ComfyUI input 下的**文件名**，推之前要把素材放进去
 API_FILE_INPUTS = {"LoadVideo": "file"}
+# 保存节点：没有它的图推过去也看不到结果（纯片段 / 中途存的半张图）
+API_SAVE_CLS = frozenset({"SaveVideo", "SaveVideoFFMPEG", "SaveAnimatedWEBP",
+                          "VHS_VideoCombine"})
 
 
 def api_dir(cfg):

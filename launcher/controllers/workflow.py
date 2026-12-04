@@ -228,10 +228,12 @@ class WorkflowController:
             # 所以这里直接拦下，而不是带个不存在的占位图名去硬推。
             return None, warn
         if video and not n and not n2:
-            # 以前这里是"沿用图内原路径"硬推 —— 结果拿示例素材跑一遍，日志还显示成功，
-            # 实际根本不是你的片子。宁可直接拦下并说清支持哪几类载入节点。
-            return None, ("图里找不到可替换的素材节点（支持 VHS_LoadVideoPath / "
-                          "LoadVideoPath / LoadVideo / LoadImage）；这份图可能把示例素材写死了")
+            classes = {x.get("class_type") for x in api.values() if isinstance(x, dict)}
+            if not (classes & rt.API_SAVE_CLS):
+                # 连保存节点都没有：多半是只存了半张图 / 片段，推了也看不到东西
+                return None, "图里没有保存节点（SaveVideo 等），这份图可能是残缺片段"
+            # 文生视频类（T2V）本来就没有素材节点，按图内设置直接推
+            self.log("[工作流] 图里没有素材节点，按图内设置直接推送（文生视频类）", "dim")
         if wf is not None:
             # v1.2.21：内置方案才覆盖提示词；「加载 .json」进来的图保留原作者的提示词
             n3 = rt.apply_prompt(api, prompt, rt.MM_PROMPT_DEFAULT)
