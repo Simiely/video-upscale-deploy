@@ -46,7 +46,7 @@ from ui_kit import (
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.7.12"                                 # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.7.13"                                 # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -530,7 +530,26 @@ class App(部署卡.部署卡):
                                 alias=self.workflow.alias_of(name))
         self.log("[工作流] 备注已保存：%s → %s" % (name, new or "（已清除）"), "ok")
 
-    def _push_wf(self, to_queue, overrides=None, out_dir=""):
+    def _wf_bad_media(self, key):
+        """看这张图的素材路径是否失效。返回 (状态, 失效路径)：None=图还没转好。"""
+        data, _err = self.workflow.data_for(key)
+        if not data:
+            return None, []
+        api = self.workflow.api_cache.get(key) if rt.is_ui_graph(data) else data
+        if api is None:
+            return None, []
+        field_of = dict(rt.API_INPUTS)
+        bad = []
+        for node in api.values():
+            if not isinstance(node, dict):
+                continue
+            field = field_of.get(node.get("class_type"))
+            p = (node.get("inputs") or {}).get(field) if field else None
+            if isinstance(p, str) and p.strip() and not os.path.isfile(p.strip().strip('"')):
+                bad.append(p.strip().strip('"'))
+        return [], bad
+
+    def _push_wf(self, to_queue, overrides=None, out_dir="", _tries=0):
         """把当前方案推给 ComfyUI（网络与文件读取全部在 WorkflowController 后台跑）。
 
         v1.2.11 起内置方案也能推：方案没带 API 图时，从部署脚本目录里读它绑定的那份图
@@ -542,6 +561,32 @@ class App(部署卡.部署卡):
         name = wf["name"] if wf else (self.wf_dd.value or "未选择")
         video = self.in_var.get().strip() if getattr(self, "in_var", None) else ""
         prompt = self._mm_prompt_text()
+        if not video and wf is None:
+            # 图内路径失效时，等价于在 ComfyUI 里点一下素材部件重选文件：
+            # 不选就不推，避免注定 400；选了就替换后再推。
+            key = self.workflow.cur_src or ""
+            state, bad = self._wf_bad_media(key) if key else ([], [])
+            if state is None and key:
+                if _tries < 40:                     # 预热转换是后台任务，等它一下
+                    if _tries == 0:
+                        self.log("[工作流] 正在准备图，稍候…", "dim")
+                    self.root.after(250, lambda: self._push_wf(
+                        to_queue, overrides, out_dir, _tries + 1))
+                    return
+                self.log("[工作流] 图还没准备好（未取到节点定义），稍后再试", "warn")
+                return
+            if bad:
+                p = filedialog.askopenfilename(
+                    parent=self.root,
+                    title="图内素材不存在，选一个视频（等同在图里点素材按钮）",
+                    filetypes=[("视频", "*.mp4 *.mov *.mkv *.avi *.webm"),
+                               ("所有文件", "*.*")])
+                if not p:
+                    self.log("[工作流] 图内素材不存在，已取消推送：%s" % bad[0], "warn")
+                    return
+                video = p
+                self.in_var.set(p)
+                self.log("[工作流] 已替换素材：%s" % p, "dim")
         self.workflow.push(to_queue, wf, name, video, prompt, overrides, out_dir)
 
     def pick_out_dir(self, ent):
