@@ -110,13 +110,13 @@ ENG = {
     "minimax":  {"color": TEAL, "label": "MiniMax H3", "avatar": "M"},
 }
 
-# 内置工作流清单是纯数据（展示字段 + 节点步骤），已下沉到 运行时.py；
+# 内置工作流清单是纯数据（展示字段 + 节点步骤），已下沉到 运行时/工作流.py；
 # 这里只留一个名字，其它地方照旧写 WORKFLOWS，改动面最小。
 WORKFLOWS = rt.WORKFLOWS
 
 
 # 崩溃日志：GUI 程序没有 stderr，出异常时窗口一闪就没了、什么也看不到。
-# 故把未捕获异常统一写到 exe 同目录的「崩溃日志.log」（落盘实现见 运行时.py）。
+# 故把未捕获异常统一写到 exe 同目录的「崩溃日志.log」（落盘实现见 运行时/日志.py）。
 _CRASH_LOG_PATH = os.path.join(APP_DIR, rt.CRASH_LOG_NAME)
 
 

@@ -475,7 +475,7 @@ def scan_workflows(cfg):
 # 官方没有任何"远程载入画布"的接口（/prompt 是执行；URL 参数 ?workflow= 未实现；
 # 前端 1.53.6 也打不开 API 格式图——已对本机安装逐一查证）。社区成熟做法就是装一个
 # 极小的桥接扩展：后端挂两个只读路由，前端轮询取走请求后 app.loadGraphData()。
-# 扩展源码常量在 桥接资源.py（纯数据模块；因运行时.py 逻辑行预算拆出）。
+# 扩展源码常量在 桥接资源.py（纯数据模块；因原运行时单文件逻辑行预算拆出）。
 
 BRIDGE_NAME = "video-launcher-bridge"
 
