@@ -4,8 +4,11 @@ on:
   pull_request:
     paths:
       - '**/*.md'
+      - '**/*.ps1'
+      - '**/*.py'
       - 'schema/**'
       - 'tools/**'
+      - '.gitattributes'
   push:
     branches: [main]
   workflow_dispatch:
@@ -31,8 +34,12 @@ jobs:
       - name: Invariants
         run: python tools/repo-kit/check_repo.py --root .
       - name: Text rules
-        # BOM / 行尾铁律。此前只在 AGENTS.md「常用命令」里，没人跑，红了半年没发现。
+        # BOM / 行尾铁律 + 四件套行数阈值。此前只写在 AGENTS.md「常用命令」里，
+        # 没人跑，红了半年没发现；不含在 check_repo 的四项里就等于没有。
         # kit 托管文件由 schema/kit.lock.json 豁免（它们归上游，改了就 KIT LOCK 红）。
         run: python tools/check_text.py
+      - name: PowerShell syntax
+        # 本仓自有机检（发版时 发版.py 也会调）。规范要求自有检查必须进 CI。
+        run: pwsh tools/check_ps.ps1
       - name: Kit lock
         run: pwsh tools/update-repo-kit.ps1 -Check

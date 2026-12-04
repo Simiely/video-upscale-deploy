@@ -72,7 +72,7 @@ vehelper/
 ├── installer.py        # 解压与定位 Visual Enhancer.exe
 ├── config.py           # 读写 ve_helper_config.json
 └── errors.py           # 异常类型：ReleaseError / DownloadError / InstallError
-tests/                  # 17 项 unittest，纯函数优先
+tests/                  # 20 项 unittest，纯函数优先
 ```
 
 依赖方向单向：`app → (ui, downloader, release, installer, config)`，
@@ -110,7 +110,7 @@ python -m unittest discover -s tests -v
 ```
 
 覆盖：分段计划覆盖与边界、合并、续传字节统计、Plan JSON 往返、atom/资产名解析、
-解压与 exe 定位、代理探测失败返回空。当前 **17 项全绿**。
+解压与 exe 定位、代理探测失败返回空。当前 **20 项全绿**。
 
 ---
 

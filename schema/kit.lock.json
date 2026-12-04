@@ -1,13 +1,13 @@
 {
   "kit": "repo-kit",
-  "version": "2.9.0",
-  "spec_version": "2.1.4",
+  "version": "2.10.0",
+  "spec_version": "3.0.0",
   "profile": "link-only",
-  "installed": "2026-11-19",
+  "installed": "2026-12-04",
   "files": {
-    "tools/repo-kit/check_repo.py": "sha256:0b26c76ff3dd19164a850aefe78ce757d8105689b03a25da54459ecd558bcf34",
-    "schema/frontmatter.schema.json": "sha256:3c94c9da7d862aea3a2d6719a3325eb984aceaba615c2917c2d1d2eb66c9fb51",
+    "tools/repo-kit/check_repo.py": "sha256:65bad428d507850c3487c68824e3b04bcf3943909143df9def9e54d6b01dd418",
+    "schema/frontmatter.schema.json": "sha256:c033bd1f816b0a48809e069f9cc4880e6d7eaa5a4f2dba864a5f9e54b8745a7c",
     "schema/skills.schema.json": "sha256:7a06b5bfaa5ea3caa2999bf60e3a6d45378cac0262b8fbd05aec1efd6a22deb7",
-    "tools/update-repo-kit.ps1": "sha256:84951d2d4946df185a45c142d5f5e2aef40c1e197c42d4f234c2e5827adb13b2"
+    "tools/update-repo-kit.ps1": "sha256:d5b6e1cb36fc57cabab3a0910326f70cd4ed51a07df8a991961956dd80741956"
   }
 }

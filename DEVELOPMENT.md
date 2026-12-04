@@ -49,6 +49,10 @@
 | [`resolution` 参数填 `"fixed"` 不生效](docs/问题记录/resolution填fixed不生效.md) | 该字段要整数；填字符串会走默认值、控件显示异常。（源自 `seedvr2-local-deploy`） |
 | [每次跑都像第一次一样慢](docs/问题记录/每次跑都像第一次一样慢.md) | `cache_model=false` 时每次任务结束就卸载模型，下一次重新加载 + 冷启动。（源自 `seedvr2-local-deploy`） |
 | [git / curl 不走系统代理，GitHub 直连被重置](docs/问题记录/git和curl不走系统代理.md) | 本机代理是 `127.0.0.1:7890`，但 `git`/`curl` 默认不读系统代理，git 协议连 GitHub 偶尔直接失败。（源自 `seedvr2-local-deploy`） |
+| [图标缩到 16px 时外环消失](docs/问题记录/图标缩到16px时外环消失.md) | 512 画布上 16 单位宽的环，16px 下只剩 0.5px；外环至少 24–28 单位，定稿前按 16/24/32/48 实尺检查。 |
+| [从 Temp 根目录跑脚本会遮蔽标准库](docs/问题记录/从Temp根目录跑脚本会遮蔽标准库.md) | `sys.path[0]` 是脚本所在目录；`C:\Temp\bisect.py` 会顶掉标准库，基准脚本要放独立子目录。 |
+| [PyInstaller 单文件按父 PID 找窗口永远为空](docs/问题记录/PyInstaller单文件按父PID找窗口永远为空.md) | onefile 是引导进程 + 子进程两段，窗口属于子进程；打包冒烟要按窗口标题找。 |
+| [PrintWindow 抓 Tk 窗口全黑](docs/问题记录/PrintWindow抓Tk窗口全黑.md) | `WM_PRINT` 拿不到 Tk 客户区；先试一次，全黑后降级 `ImageGrab` 并置前。 |
 
 ---
 

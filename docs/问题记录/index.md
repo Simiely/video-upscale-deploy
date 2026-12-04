@@ -1,6 +1,6 @@
 # 问题记录索引
 
-> 从 `DEVELOPMENT.md` 拆出（规范 2.1.4：`DEVELOPMENT.md` > 200 行）。
+> 从 `DEVELOPMENT.md` 拆出（单项目规范 §七：`DEVELOPMENT.md` > 200 行）。
 > 项目概览见 [../../DEVELOPMENT.md](../../DEVELOPMENT.md)，架构见 [../架构.md](../架构.md)。
 
 | 问题 | TL;DR |
