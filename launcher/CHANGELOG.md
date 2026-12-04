@@ -2,6 +2,25 @@
 
 本文件记录本项目的版本变更。格式：版本号 + 日期 + 变更分类。
 
+## v1.7.11 · 2026-12-04
+
+**没选素材时不再拿图里的旧路径硬推 —— 这就是那两次失败的原因。**
+
+### 修复
+- 根因：`api_for` 只在「选了素材」时才查素材节点；素材框为空时原样推图。
+  `VHS_LoadVideoPath` 用图内示例路径 → `Invalid file path` 400；
+  `WBLongVideoUpscale` 用旧路径 → 运行时 `找不到视频文件`
+- 图里需要素材（`VHS_LoadVideoPath` / `LoadVideoPath` / `LoadVideo` /
+  `WBLongVideoUpscale`）且没选视频时：图内路径都存在才沿用（日志注明），
+  否则直接拦下并点名不可用的路径
+- `validate_prompt` 增加绝对路径素材的存在性检查（对齐 VHS `VALIDATE_INPUTS` 口径）
+
+### 实测（真实 ComfyUI，复现用户那两份图）
+- 没选素材：两份都被拦下（提示图内路径 `D:\261004\demo\261005x01.mp4` /
+  `E:\VideoUpscale\input\test_720p_2s.mp4` 不可用）
+- 选素材后：长视频 success（640×480）；有声素材 success（640×480 + aac 音轨）
+- 176 unittest 全过
+
 ## v1.7.10 · 2026-12-04
 
 **长视频单节点方案真正可推：默认值补齐 + 输出节点识别 + 素材绑定。**

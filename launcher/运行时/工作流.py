@@ -347,6 +347,10 @@ def validate_prompt(api, info):
                 issues.append("节点 #%s（%s）缺必填输入 %s" % (nid, cls, name))
             elif isinstance(v, list) and len(v) == 2 and str(v[0]) not in ids:
                 issues.append("节点 #%s.%s 的连线指向不存在的节点 #%s" % (nid, name, v[0]))
+            elif (cls in _API_INPUT_CLS and name == _API_INPUT_CLS[cls]
+                  and isinstance(v, str) and v.strip()
+                  and not os.path.isfile(v.strip().strip('"'))):
+                issues.append("节点 #%s（%s）的素材文件不存在：%s" % (nid, cls, v))
     return issues
 
 
