@@ -46,7 +46,7 @@ from ui_kit import (
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.7.13"                                 # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.7.14"                                 # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -630,7 +630,7 @@ class App(部署卡.部署卡):
             self.log("[工作流] 先在上方下拉里选一套工作流，再加载到画布", "warn")
             return
         if wf is None and not rt.is_ui_graph(data):
-            self.log("[工作流] 「%s」是 API 格式，画布打不开（画布只认 UI 格式）；要执行请直接推送"
+            self.log("[工作流] 「%s」是 API 格式，画布打不开（画布只认 UI 格式）；要执行请点「运行」"
                      % name, "warn")
             return
         ok, msg = self.workflow.load_canvas(name, wf, data)

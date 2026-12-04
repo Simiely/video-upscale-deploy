@@ -327,7 +327,7 @@ class WorkflowController:
         try:
             if not self.comfy_alive():
                 self.log("[工作流] ComfyUI 未运行，先启动服务再%s"
-                         % ("入队" if to_queue else "推送"), "warn")
+                         % ("入队" if to_queue else "运行"), "warn")
                 return
             api, why = self.api_for(loaded, wf, video, key, prompt)
             if api is None:
@@ -342,7 +342,7 @@ class WorkflowController:
             d = rt.apply_output_dir(api, out_dir)
             if d:
                 self.log("[工作流] 输出子目录 → %s（%d 个保存节点）" % (out_dir, d), "dim")
-            verb = "入队" if to_queue else "推送"
+            verb = "入队" if to_queue else "运行"
             err = rt.http_post_json(self.config["comfy_url"] + "/prompt",
                                     {"prompt": api, "client_id": "video-launcher"})
             if err is None:
@@ -350,7 +350,7 @@ class WorkflowController:
             else:
                 self.log("[工作流] %s失败：%s" % (verb, err), "err")
         except Exception as e:
-            self.log("[工作流] 推送异常：%r" % e, "err")
+            self.log("[工作流] 提交异常：%r" % e, "err")
 
     def load_canvas(self, name, wf, data):
         """经桥接扩展把所选工作流载入 ComfyUI 画布（不执行）。"""

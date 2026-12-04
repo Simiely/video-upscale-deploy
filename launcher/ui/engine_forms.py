@@ -13,7 +13,7 @@ import tkinter as tk
 
 from ui.base import swatch_text
 from ui.controls import CheckBox, ChipRow, Dropdown, RButton
-from ui.theme import S, f, BLUE, CARD, CARD2, BORDER, TXT, TXT2
+from ui.theme import S, f, BLUE, CARD, CARD2, BORDER, TXT, TXT2, DARKTX
 
 TITLES = {"flashvsr": "FlashVSR 放大", "seedvr2": "SeedVR2 放大",
           "minimax": "MiniMax H3 生成"}
@@ -35,10 +35,23 @@ def build_header(parent, meta, title, tag):
 
 def _wf_row(parent, host):
     """工作流选择行：与右栏共用同一份清单（内置 + workflows/ 扫描 + 已加载）。"""
-    host.field_label(parent, "工作流（选中即按图跑，倍数与编码由图决定）")
+    host.field_label(parent, "工作流（选中后：推到画布调参，或直接运行）")
     wf = host.wf_picker(parent)
     wf.pack(fill="x", pady=(0, S(8)))
     return wf
+
+
+def _action_row(parent, host, run_text, run_cmd, color):
+    """一行两个按钮：推到画布（只加载、不执行） / 运行（用图内素材或界面素材）。"""
+    row = tk.Frame(parent, bg=CARD)
+    row.pack(fill="x", pady=(S(4), 0))
+    RButton(row, text="推到画布", command=host._load_canvas, fill="transparent",
+            fg=TXT, border=BORDER, outer=CARD, font=f(9), stretch=True, pady=8).pack(
+                side="left", fill="x", expand=True, padx=(0, S(6)))
+    run = RButton(row, text=run_text, command=run_cmd, fill=color, fg=DARKTX,
+                  border=None, outer=CARD, font=f(10, True), stretch=True, pady=8)
+    run.pack(side="left", fill="x", expand=True)
+    return run
 
 
 def _out_row(parent, host):
@@ -65,7 +78,7 @@ def build_flashvsr(parent, meta, host):
                     on_fill=meta["color"])
     scale.pack(fill="x", pady=(0, S(8)))
     out = _out_row(parent, host)
-    run = host.run_button(parent, "运行放大", host.run_flashvsr, meta["color"])
+    run = _action_row(parent, host, "运行放大", host.run_flashvsr, meta["color"])
     host.goto_wf(parent)
     return {"wf": wf, "scale": scale, "out": out, "run": run}
 
@@ -79,7 +92,7 @@ def build_seedvr2(parent, meta, host):
                   on_fill=meta["color"])
     res.pack(fill="x", pady=(0, S(8)))
     out = _out_row(parent, host)
-    run = host.run_button(parent, "运行放大", host.run_seedvr2, meta["color"])
+    run = _action_row(parent, host, "运行放大", host.run_seedvr2, meta["color"])
     host.goto_wf(parent)
     return {"wf": wf, "res": res, "out": out, "run": run}
 
