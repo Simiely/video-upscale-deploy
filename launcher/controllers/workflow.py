@@ -215,6 +215,25 @@ class WorkflowController:
                          for cls, over in (wf.get("patch") or {}).items()
                          for key, val in over.items()]
                 self.log("[工作流] 按方案覆盖 %d 处参数（%s）" % (k, "、".join(pairs)), "dim")
+        path_field = dict(rt.API_INPUTS)
+        classes0 = {x.get("class_type") for x in api.values() if isinstance(x, dict)}
+        needs_path = classes0 & set(path_field)
+        needs_file = classes0 & set(rt.API_FILE_INPUTS)
+        if not video and (needs_path or needs_file):
+            # 图里要读素材，但界面没选：图内路径都在才允许沿用，否则推过去必炸
+            # （VHS_LoadVideoPath 的 VALIDATE_INPUTS 会直接判 Invalid file path）
+            embedded = []
+            for x in api.values():
+                if isinstance(x, dict) and x.get("class_type") in path_field:
+                    p = (x.get("inputs") or {}).get(path_field[x["class_type"]])
+                    if isinstance(p, str) and p.strip():
+                        embedded.append(p.strip().strip('"'))
+            bad = [p for p in embedded if not os.path.isfile(p)]
+            if needs_file or not embedded or bad:
+                hint = bad[0] if bad else (embedded[0] if embedded else "图里没填素材")
+                return None, ("这张图要从素材读画面：先在素材框选一个视频再推送"
+                              "（图内路径不可用：%s）" % hint)
+            self.log("[工作流] 未选素材，沿用图内可用路径：%s" % embedded[0], "dim")
         file_name = None
         if video and any(isinstance(x, dict) and x.get("class_type") in rt.API_FILE_INPUTS
                          for x in api.values()):
