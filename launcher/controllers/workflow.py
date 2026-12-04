@@ -216,12 +216,9 @@ class WorkflowController:
                          for key, val in over.items()]
                 self.log("[工作流] 按方案覆盖 %d 处参数（%s）" % (k, "、".join(pairs)), "dim")
         path_field = dict(rt.API_INPUTS)
-        classes0 = {x.get("class_type") for x in api.values() if isinstance(x, dict)}
-        needs_path = classes0 & set(path_field)
-        needs_file = classes0 & set(rt.API_FILE_INPUTS)
-        if not video and (needs_path or needs_file):
-            # 图里要读素材，但界面没选：图内路径都在才允许沿用，否则推过去必炸
-            # （VHS_LoadVideoPath 的 VALIDATE_INPUTS 会直接判 Invalid file path）
+        if not video:
+            # 没选素材 = 原样推送，和把工作流拖进 ComfyUI 一样用图内路径。
+            # 路径失效只提示、不拦：ComfyUI 的 VALIDATE_INPUTS 会给同样的结论。
             embedded = []
             for x in api.values():
                 if isinstance(x, dict) and x.get("class_type") in path_field:
@@ -229,11 +226,11 @@ class WorkflowController:
                     if isinstance(p, str) and p.strip():
                         embedded.append(p.strip().strip('"'))
             bad = [p for p in embedded if not os.path.isfile(p)]
-            if needs_file or not embedded or bad:
-                hint = bad[0] if bad else (embedded[0] if embedded else "图里没填素材")
-                return None, ("这张图要从素材读画面：先在素材框选一个视频再推送"
-                              "（图内路径不可用：%s）" % hint)
-            self.log("[工作流] 未选素材，沿用图内可用路径：%s" % embedded[0], "dim")
+            if bad:
+                self.log("[工作流] 提示：图内素材不存在（%s），按原路径推送；"
+                         "换素材请先在素材框选视频" % bad[0], "warn")
+            elif embedded:
+                self.log("[工作流] 未选素材，按图内路径推送：%s" % embedded[0], "dim")
         file_name = None
         if video and any(isinstance(x, dict) and x.get("class_type") in rt.API_FILE_INPUTS
                          for x in api.values()):
@@ -304,7 +301,7 @@ class WorkflowController:
             self.log("[工作流] %s 暂时推不了：%s" % (alias, err), "warn")
             return
         self.api_cache[name] = api
-        self.log("[工作流] %s 已就绪（%d 节点，可直接推送）" % (alias, len(api)), "ok")
+        self.log("[工作流] %s 结构已就绪（%d 节点）" % (alias, len(api)), "ok")
 
     def push(self, to_queue, wf, name, video, prompt, overrides=None, out_dir=""):
         """把当前方案推给 ComfyUI（网络与文件读取全部在后台）。

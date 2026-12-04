@@ -204,14 +204,15 @@ class TestPushGuards(unittest.TestCase):
         got, why = c.api_for(api, None, r"D:\a.mp4", "k", "")
         self.assertIsNotNone(got, why)
 
-    def test_需要素材但没选时拦下(self):
+    def test_没选素材时原样推送(self):
+        # 和拖入 ComfyUI 一致：图内路径原样带走，不在启动器里拦
         api = {"1": {"class_type": "VHS_LoadVideoPath",
                      "inputs": {"video": "D:/no/such.mp4"}}}
         got, why = self._ctl().api_for(api, None, "", "k", "")
-        self.assertIsNone(got)
-        self.assertIn("选一个视频", why)
+        self.assertIsNotNone(got, why)
+        self.assertEqual(got["1"]["inputs"]["video"], "D:/no/such.mp4")
 
-    def test_图内路径可用时沿用(self):
+    def test_图内路径可用时原样沿用(self):
         fd, p = tempfile.mkstemp(suffix=".mp4")
         os.close(fd)
         try:
@@ -222,11 +223,11 @@ class TestPushGuards(unittest.TestCase):
         finally:
             os.remove(p)
 
-    def test_原生LoadVideo没选素材也拦(self):
+    def test_原生LoadVideo没选素材也放行(self):
         api = {"1": {"class_type": "LoadVideo", "inputs": {"file": "x.mp4"}}}
         got, why = self._ctl().api_for(api, None, "", "k", "")
-        self.assertIsNone(got)
-        self.assertIn("选一个视频", why)
+        self.assertIsNotNone(got, why)
+        self.assertEqual(got["1"]["inputs"]["file"], "x.mp4")
 
 
 class TestValidatePrompt(unittest.TestCase):
@@ -272,12 +273,6 @@ class TestValidatePrompt(unittest.TestCase):
                     "values": ["COMFY_AUTOGROW_V3", {}]}}}}
         api = {"1": {"class_type": "ComfyMathExpression", "inputs": {"expression": "a + 1"}}}
         self.assertTrue(any("缺必填输入 values" in s
-                            for s in rt.validate_prompt(api, info)))
-
-    def test_素材路径不存在被点名(self):
-        info = {"VHS_LoadVideoPath": {"input": {"required": {"video": ["STRING", {}]}}}}
-        api = {"1": {"class_type": "VHS_LoadVideoPath", "inputs": {"video": "D:/no/such.mp4"}}}
-        self.assertTrue(any("素材文件不存在" in s
                             for s in rt.validate_prompt(api, info)))
 
 
