@@ -105,7 +105,7 @@ class TestWorkflowController(unittest.TestCase):
             ok = ctl.push(False, {"id": "x"}, "方案", "", "提示词")
         self.assertTrue(ok)
         self.assertEqual([n for n, _ in jobs.calls], ["wf_push"])
-        self.assertTrue(any("已推送「方案」" in m for m, _ in logs))
+        self.assertTrue(any("已运行「方案」" in m for m, _ in logs))
 
     def test_推送中拒绝重入(self):
         jobs = FakeJobs()

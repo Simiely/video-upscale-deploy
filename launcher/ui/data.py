@@ -236,30 +236,29 @@ class WorkflowDetail(tk.Frame):
             tk.Label(cell, text=lab + " ", bg=_INNER, fg=TXT2, font=f(8)).pack(side="left")
             tk.Label(cell, text=val, bg=_INNER, fg=TXT, font=f(8, True)).pack(side="left")
 
-        # 动作按钮两行网格（v1.2.17：加「加载到画布」后 4 个按钮横排放不下——
-        # AGENTS.md 规矩：平分宽不够就换行排布）。网格让每个按钮都吃满半行宽。
+        # 动作按钮两行网格。语义对齐「拖入 ComfyUI」：
+        # 推送到画布 = 只加载不执行（不需要素材）；运行 = 提交任务（才涉及素材）。
         acts = tk.Frame(pad, bg=_INNER)
         acts.pack(fill="x", pady=(S(10), 0))
         acts.columnconfigure(0, weight=1)
         acts.columnconfigure(1, weight=1)
-        RButton(acts, text="推送到 ComfyUI", command=lambda: self._push(False),
+        RButton(acts, text="推送到画布", command=self._load,
                 fill=TEAL, fg=DARKTX, border=None, outer=_INNER, font=f(9), pady=6,
                 stretch=True).grid(row=0, column=0, sticky="ew", padx=(0, S(4)))
-        RButton(acts, text="加入队列", command=lambda: self._push(True),
+        RButton(acts, text="运行", command=lambda: self._push(False),
                 fill="transparent", fg=TXT, border=BORDER, outer=_INNER,
                 font=f(9), pady=6, stretch=True).grid(row=0, column=1, sticky="ew")
-        load_btn = RButton(acts, text="加载到画布", command=self._load,
-                           fill="transparent", fg=TXT, border=BORDER, outer=_INNER,
-                           font=f(9), pady=6, stretch=True)
+        queue_btn = RButton(acts, text="加入队列", command=lambda: self._push(True),
+                            fill="transparent", fg=TXT, border=BORDER, outer=_INNER,
+                            font=f(9), pady=6, stretch=True)
         if local_name and self.on_alias:
-            # 「备注」（v1.2.14）：和「加载到画布」挤第二行，不给卡片加一行高度
-            load_btn.grid(row=1, column=0, sticky="ew", padx=(0, S(4)), pady=(S(6), 0))
+            queue_btn.grid(row=1, column=0, sticky="ew", padx=(0, S(4)), pady=(S(6), 0))
             RButton(acts, text="备注", command=self.on_alias,
                     fill="transparent", fg=TXT, border=BORDER, outer=_INNER,
                     font=f(9), pady=6, stretch=True).grid(row=1, column=1, sticky="ew",
                                                           pady=(S(6), 0))
         else:
-            load_btn.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(S(6), 0))
+            queue_btn.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(S(6), 0))
 
         # v1.2.22：盒子高度按内容长，**只增不减**。
         # 原来写死 WF_DETAIL_H=336，「SeedVR2 · 极致 2160」实测要 367px → 第三行按钮被切掉，
