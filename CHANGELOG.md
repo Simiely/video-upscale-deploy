@@ -4,6 +4,14 @@
 
 ---
 
+## 仓库 · 2026-12-04 · 启动器 v1.7.8：推送前预检（把 400 变成可读提示）
+
+- 根因：`FlashVSR放大工作流-12G-画质优先.json` 等到 `VHS_VideoCombine` 缺 `images` 必填输入，ComfyUI 只回 400，界面看不出缺什么
+- 新增 `validate_prompt()`：拉 `/object_info` 逐节点查缺必填输入、未知节点类型、连线指向不存在节点，推送前点名拦截
+- `object_info` 按 URL 缓存 120s，不拖慢连续推送
+- 清掉 ComfyUI `workflows/` 里 5 份 2026-10-10 旧副本（3 份缺 `images` 的残次品）
+- 真实端到端：FlashVSR 2x 入队 success，产物 640×480；坏图被预检拦下。164 unittest 全过
+
 ## 仓库 · 2026-12-04 · 启动器 v1.7.7：修复部署卡「工作流目录缺失」误报
 
 - 根因：画布原件（UI 格式）被当成待部署 API 图，要求 ComfyUI 存在 `[API] seedvr2_*.json`

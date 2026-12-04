@@ -278,6 +278,42 @@ def apply_output_dir(api, sub):
     return n
 
 
+def fetch_object_info(cfg, timeout=15):
+    """取 ComfyUI 的 /object_info（走 NO_PROXY，免得被系统代理 502）。失败返回 None。"""
+    base = str((cfg or {}).get("comfy_url") or "http://127.0.0.1:8188").rstrip("/")
+    return http_json(base + "/object_info", timeout=timeout)
+
+
+def validate_prompt(api, info):
+    """按 object_info 预检 API 图：缺插件 / 缺必填输入 / 断链。返回中文问题列表。
+
+    目的：把 ComfyUI 的 400 提前变成一句能照着改的提示（例如「VHS_VideoCombine
+    缺必填输入 images」——ui_to_api 残次品的典型症状）。
+    """
+    issues = []
+    known = set(info or {})
+    ids = {str(k) for k in api}
+    for nid, node in api.items():
+        if not isinstance(node, dict):
+            continue
+        cls = str(node.get("class_type") or "")
+        if _is_uuid_type(cls):
+            issues.append("节点 #%s 是子图实例（UUID），需要同名 API 版本" % nid)
+            continue
+        if known and cls not in known:
+            issues.append("本机没有节点类型「%s」（插件未装或名字变了）" % cls)
+            continue
+        spec = ((info or {}).get(cls) or {}).get("input") or {}
+        got = node.get("inputs") or {}
+        for name in (spec.get("required") or {}):
+            v = got.get(name)
+            if v is None:
+                issues.append("节点 #%s（%s）缺必填输入 %s" % (nid, cls, name))
+            elif isinstance(v, list) and len(v) == 2 and str(v[0]) not in ids:
+                issues.append("节点 #%s.%s 的连线指向不存在的节点 #%s" % (nid, name, v[0]))
+    return issues
+
+
 def _is_uuid_type(s):
     s = str(s or "")
     return len(s) == 36 and s.count("-") == 4

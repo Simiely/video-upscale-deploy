@@ -171,6 +171,34 @@ class TestPushGuards(unittest.TestCase):
         self.assertIn("没有保存节点", why)
 
 
+class TestValidatePrompt(unittest.TestCase):
+    INFO = {
+        "LoadVideo": {"input": {"required": {"file": ["STRING", {}]}}},
+        "SaveVideo": {"input": {"required": {"images": ["IMAGE", {}],
+                                             "frame_rate": ["FLOAT", {}]}}},
+    }
+
+    def test_缺必填输入被点名(self):
+        api = {"4": {"class_type": "SaveVideo", "inputs": {"frame_rate": 24}}}
+        issues = rt.validate_prompt(api, self.INFO)
+        self.assertTrue(any("缺必填输入 images" in s for s in issues), issues)
+
+    def test_缺插件被点名(self):
+        api = {"1": {"class_type": "NoSuchNode", "inputs": {}}}
+        self.assertTrue(any("没有节点类型" in s for s in rt.validate_prompt(api, self.INFO)))
+
+    def test_断链被点名(self):
+        api = {"9": {"class_type": "SaveVideo",
+                     "inputs": {"images": ["404", 0], "frame_rate": 24}}}
+        self.assertTrue(any("不存在的节点 #404" in s for s in rt.validate_prompt(api, self.INFO)))
+
+    def test_合法图零问题(self):
+        api = {"1": {"class_type": "LoadVideo", "inputs": {"file": "a.mp4"}},
+               "4": {"class_type": "SaveVideo",
+                     "inputs": {"images": ["1", 0], "frame_rate": 24}}}
+        self.assertEqual(rt.validate_prompt(api, self.INFO), [])
+
+
 class TestApplyOutputDir(unittest.TestCase):
     def test_换目录保留文件名(self):
         api = {"1": {"class_type": "SaveVideo",

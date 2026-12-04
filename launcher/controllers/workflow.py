@@ -6,6 +6,7 @@ UI→API 转换缓存、预热与推送。依赖：运行时 / 标准库；不 i
 """
 import copy
 import os
+import time
 
 import 运行时 as rt
 
@@ -239,7 +240,24 @@ class WorkflowController:
             n3 = rt.apply_prompt(api, prompt, rt.MM_PROMPT_DEFAULT)
             if n3:
                 self.log("[工作流] 提示词已按 MiniMax 官方 I2VA 结构写入", "dim")
+        info = self._object_info()
+        if info:
+            issues = rt.validate_prompt(api, info)
+            if issues:
+                for it in issues[:4]:
+                    self.log("[工作流] 校验：" + it, "warn")
+                return None, "推送前校验没过：" + "；".join(issues[:2])
         return api, why
+
+    def _object_info(self, ttl=120):
+        """object_info 有几十万字符，按 URL 缓存 2 分钟，避免每次推送都拉一遍。"""
+        now = time.time()
+        c = getattr(self, "_oi_cache", None)
+        if c and now - c[0] < ttl:
+            return c[1]
+        info = rt.fetch_object_info(self.config)
+        self._oi_cache = (now, info)
+        return info
 
     def preheat(self, name, data):
         """后台预热：把 UI 图提前转成 API 格式缓存起来，推送时就不用等。"""

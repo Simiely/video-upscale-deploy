@@ -2,6 +2,22 @@
 
 本文件记录本项目的版本变更。格式：版本号 + 日期 + 变更分类。
 
+## v1.7.8 · 2026-12-04
+
+**推送前按 `/object_info` 预检，把 ComfyUI 的 400 变成能照做的提示。**
+
+### 新增
+- `validate_prompt(api, info)`：逐节点比对 `/object_info`，报「缺插件 / 缺必填输入 /
+  连线指向不存在的节点」；已知残次品 `VHS_VideoCombine` 缺 `images` 就是被它先拦下的
+- `fetch_object_info(cfg)`：走 NO_PROXY，避免系统代理把 127.0.0.1 代理成 502
+- object_info 有几十万字符，控制器按 URL 缓存 120 秒，只在首次推送时拉
+
+### 实测（真实 ComfyUI，非模拟）
+- FlashVSR 2x：320×240/2s 测试片 → 入队 `success`，产物 640×480 h264（倍数生效）
+- 坏图对照：删掉 `images` 的 `VHS_VideoCombine` 被预检拦下，日志点名缺哪个输入
+- SeedVR2：原生 `LoadVideo` 图预检 PASS，素材自动放进 `ComfyUI/input`
+- 顺带清掉 ComfyUI 工作流目录里 5 份旧弃用副本（含 3 份 `VHS_VideoCombine` 残次品）
+
 ## v1.7.7 · 2026-12-04
 
 **修复部署卡「工作流目录缺失」误报。**
