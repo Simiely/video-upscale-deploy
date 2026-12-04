@@ -1,6 +1,6 @@
 # AGENTS.md · 项目规则
 
-> 📌 **文档基线**：2026-12-04（commit `9e4cf30`）启动器 v1.7.4 支持原生 LoadVideo（推送修复）；上一基线 2026-12-04（`f96ca1b`）v1.7.3 参数回卡片
+> 📌 **文档基线**：2026-12-04（commit `ae57696`）启动器 v1.7.5 清单跟随引擎 + 子图自动换 API 版；上一基线 2026-12-04（`9e4cf30`）v1.7.4 支持原生 LoadVideo
 > **更新文档/代码后，请更新此行**（日期 + 新 commit hash），并在 CHANGELOG 追加版本
 
 只写代码里看不出的信息。细节见 [DEVELOPMENT.md](DEVELOPMENT.md) 与 [docs/使用指南.md](docs/使用指南.md)。
