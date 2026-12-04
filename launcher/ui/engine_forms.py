@@ -13,7 +13,7 @@ import tkinter as tk
 
 from ui.base import swatch_text
 from ui.controls import CheckBox, ChipRow, Dropdown, RButton
-from ui.theme import S, f, CARD, CARD2, BORDER, TXT, TXT2
+from ui.theme import S, f, BLUE, CARD, CARD2, BORDER, TXT, TXT2
 
 TITLES = {"flashvsr": "FlashVSR 放大", "seedvr2": "SeedVR2 放大",
           "minimax": "MiniMax H3 生成"}
@@ -41,28 +41,47 @@ def _wf_row(parent, host):
     return wf
 
 
+def _out_row(parent, host):
+    """输出目录行：输入框 + 浏览（选目录，转成相对 ComfyUI output 的前缀）。"""
+    host.field_label(parent, "输出目录（相对 ComfyUI output，可浏览选择）")
+    row = tk.Frame(parent, bg=CARD)
+    row.pack(fill="x", pady=(0, S(10)))
+    ent = tk.Entry(row, bg=CARD2, fg=TXT, font=f(9), insertbackground=TXT,
+                   relief="flat", highlightthickness=1, highlightbackground=BORDER,
+                   highlightcolor=BLUE)
+    ent.pack(side="left", fill="x", expand=True, ipady=S(5))
+    RButton(row, text="浏览…", command=lambda: host.pick_out_dir(ent),
+            fill=CARD2, fg=TXT, outer=CARD, font=f(9), pady=5).pack(
+                side="left", padx=(S(6), 0))
+    return ent
+
+
 def build_flashvsr(parent, meta, host):
-    """FlashVSR 表单；返回 {wf, adv, run}。高级参数走弹窗，不占卡片高度。"""
+    """FlashVSR 表单；返回 {wf, scale, out, run}。"""
     host.fields_input(parent)
     wf = _wf_row(parent, host)
-    adv = RButton(parent, text="高级：倍数 / 输出目录…", command=host.open_adv_flashvsr,
-                  fill=CARD2, fg=TXT2, outer=CARD, font=f(9), pady=6)
-    adv.pack(fill="x", pady=(0, S(8)))
+    host.field_label(parent, "放大倍数（写回图里的 scale，默认跟随）")
+    scale = ChipRow(parent, ["跟随", "2x", "3x", "4x"], outer=CARD, default="跟随",
+                    on_fill=meta["color"])
+    scale.pack(fill="x", pady=(0, S(8)))
+    out = _out_row(parent, host)
     run = host.run_button(parent, "运行放大", host.run_flashvsr, meta["color"])
     host.goto_wf(parent)
-    return {"wf": wf, "adv": adv, "run": run}
+    return {"wf": wf, "scale": scale, "out": out, "run": run}
 
 
 def build_seedvr2(parent, meta, host):
-    """SeedVR2 表单；返回 {wf, adv, run}。高级参数走弹窗，不占卡片高度。"""
+    """SeedVR2 表单；返回 {wf, res, out, run}。"""
     host.fields_input(parent)
     wf = _wf_row(parent, host)
-    adv = RButton(parent, text="高级：短边 / 输出目录…", command=host.open_adv_seedvr2,
-                  fill=CARD2, fg=TXT2, outer=CARD, font=f(9), pady=6)
-    adv.pack(fill="x", pady=(0, S(8)))
+    host.field_label(parent, "目标短边（写回图里的 resolution，默认跟随）")
+    res = ChipRow(parent, ["跟随", "720", "1080", "1440"], outer=CARD, default="跟随",
+                  on_fill=meta["color"])
+    res.pack(fill="x", pady=(0, S(8)))
+    out = _out_row(parent, host)
     run = host.run_button(parent, "运行放大", host.run_seedvr2, meta["color"])
     host.goto_wf(parent)
-    return {"wf": wf, "adv": adv, "run": run}
+    return {"wf": wf, "res": res, "out": out, "run": run}
 
 
 def build_minimax(parent, meta, host, *, prompt_cache, default_prompt, on_open_web):
