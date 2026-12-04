@@ -121,7 +121,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 | [docs/使用指南.md](docs/使用指南.md) | 命令行用户 | 执行顺序、每个步骤的作用、全部参数说明、显卡分配、图形界面连线表、常见问题、修订记录（图形启动器见 [launcher/README.md](launcher/README.md)） |
 | [docs/目录结构.md](docs/目录结构.md) | 使用者 / 开发者 | 逐文件注释的完整目录树 |
 | [docs/架构.md](docs/架构.md) | 开发者 | 组件职责、`common.ps1` 能力、两条批量通道、关键设计决策、性能基准 |
-| [docs/问题记录/](docs/问题记录/) | 开发者 | 22 条踩坑，一坑一篇（编码 / 档位名 / 权重 / 编码器 / 代理…） |
+| [docs/问题记录/](docs/问题记录/) | 开发者 | 24 条踩坑，一坑一篇（编码 / 档位名 / 权重 / 编码器 / 代理…） |
 | [docs/MiniMax-H3-使用指南.md](docs/MiniMax-H3-使用指南.md) · [16G 实测](docs/MiniMax-H3-实测-路线B-4070TiSuper16G.md) | H3 使用者 | 三路线对比 / 决策树 / 下载清单 / 参数 / 排错；16G 单机实测 3 分 13 秒/条 |
 | [docs/MiniMax-H3-DEVELOPMENT.md](docs/MiniMax-H3-DEVELOPMENT.md) · [参考 4 份](docs/MiniMax-H3-参考/) | H3 开发者 | 8 条 H3 专属坑（加载被杀、int8 慢 3 倍、NVFP4、GGUF）；选型视频要点 / 逐字稿 / 风险 |
 | [workflows/SeedVR2-画布原件/](workflows/SeedVR2-画布原件/) | 图形界面用户 | 2 份 UI 格式画布原件（原 `seedvr2-local-deploy`），日常执行仍用 API 图 |

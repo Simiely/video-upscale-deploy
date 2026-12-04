@@ -43,7 +43,9 @@ from 运行时.进程 import (find_comfy_pids, find_main_py_pids, kill_pid, shor
 # ---- 工作流
 from 运行时.工作流 import (API_INPUTS, BRIDGE_NAME, FLASHVSR_API, WORKFLOWS,
                        api_dir, api_node_count, apply_input, apply_input_image,
-                       apply_patch, bridge_dir, bridge_ready, cleanup_synced_api,
+                       apply_keys, apply_output_dir, apply_patch, bridge_dir,
+                       bridge_ready, cleanup_synced_api, API_FILE_INPUTS,
+                       stage_video, has_subgraph, find_api_sibling, API_SAVE_CLS,
                        extract_first_frame, ffprobe_exe, install_bridge,
                        is_ui_graph, load_api, load_to_comfy, pick_api,
                        probe_audio, read_workflow, scan_workflows, ui_to_api,
@@ -74,7 +76,9 @@ __all__ = [
     # 工作流
     "API_INPUTS", "BRIDGE_NAME", "FLASHVSR_API", "WORKFLOWS",
     "api_dir", "api_node_count", "apply_input", "apply_input_image",
-    "apply_patch", "bridge_dir", "bridge_ready", "cleanup_synced_api",
+    "apply_keys", "apply_output_dir", "apply_patch", "bridge_dir", "bridge_ready",
+    "cleanup_synced_api", "API_FILE_INPUTS", "stage_video",
+    "has_subgraph", "find_api_sibling", "API_SAVE_CLS",
     "extract_first_frame", "ffprobe_exe", "install_bridge",
     "is_ui_graph", "load_api", "load_to_comfy", "pick_api",
     "probe_audio", "read_workflow", "scan_workflows", "ui_to_api",

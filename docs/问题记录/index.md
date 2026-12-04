@@ -27,3 +27,5 @@
 | [从 Temp 根目录跑脚本会遮蔽标准库](从Temp根目录跑脚本会遮蔽标准库.md) | `sys.path[0]` 是脚本所在目录；`C:\Temp\bisect.py` 会顶掉标准库，基准脚本要放独立子目录。 |
 | [PyInstaller 单文件按父 PID 找窗口永远为空](PyInstaller单文件按父PID找窗口永远为空.md) | onefile 是引导进程 + 子进程两段，窗口属于子进程；打包冒烟要按窗口标题找。 |
 | [PrintWindow 抓 Tk 窗口全黑](PrintWindow抓Tk窗口全黑.md) | `WM_PRINT` 拿不到 Tk 客户区；先试一次，全黑后降级 `ImageGrab` 并置前。 |
+| [推送工作流时原生 LoadVideo 只认文件名](推送工作流时原生LoadVideo只认文件名.md) | 原生 `LoadVideo` 的 `file` 是 ComfyUI `input/` 下的文件名，不是绝对路径；沿用图内示例名硬推，跑的不是自己的片子。 |
+| [子图实例 UUID 节点无法推送](子图实例UUID节点无法推送.md) | 画布把子图存成 UUID 类型的节点，`/object_info` 里没有它，UI→API 转换必失败；改用同名 API 版本。 |

@@ -97,3 +97,4 @@ def ask_text(parent, title, value="", *, hint="", browse=None):
     top.grab_set()                     # 模态：弹窗期间不许再点主窗口（否则可能改到一半又点开一个）
     parent.wait_window(top)            # 等它关；期间 Tk 继续跑事件循环，root.after 心跳不受影响
     return got["v"]
+

@@ -29,6 +29,11 @@ from 桥接资源 import BRIDGE_INIT, BRIDGE_JS, WF_UI_SOURCES, build_i2v_ui
 #                            所以这里只收"吃完整路径"的那两类；详见 DEVELOPMENT）
 API_INPUTS = (("VHS_LoadVideoPath", "video"), ("LoadVideoPath", "video"))
 _API_INPUT_CLS = dict(API_INPUTS)
+# 原生 LoadVideo 只认 ComfyUI input 下的**文件名**，推之前要把素材放进去
+API_FILE_INPUTS = {"LoadVideo": "file"}
+# 保存节点：没有它的图推过去也看不到结果（纯片段 / 中途存的半张图）
+API_SAVE_CLS = frozenset({"SaveVideo", "SaveVideoFFMPEG", "SaveAnimatedWEBP",
+                          "VHS_VideoCombine"})
 
 
 def api_dir(cfg):
@@ -120,17 +125,55 @@ def read_workflow(path):
     return data, ""
 
 
-def apply_input(api, video):
-    """把图里"载入视频"节点的素材换成 video。返回改动的节点数（0 = 图里没有这类节点）。"""
+def apply_input(api, video, file_name=None):
+    """把图里"载入视频"节点的素材换成 video。返回改动的节点数（0 = 图里没有这类节点）。
+
+    file_name 是给原生 LoadVideo 用的（只认 input 目录下的文件名），由 stage_video 备好。
+    """
     v = str(video or "").strip().strip('"')
     if not v:
         return 0
     n = 0
     for node in api.values():
-        if isinstance(node, dict) and node.get("class_type") in _API_INPUT_CLS:
-            node.setdefault("inputs", {})[_API_INPUT_CLS[node["class_type"]]] = v
+        if not isinstance(node, dict):
+            continue
+        cls = node.get("class_type")
+        if cls in _API_INPUT_CLS:
+            node.setdefault("inputs", {})[_API_INPUT_CLS[cls]] = v
+            n += 1
+        elif cls in API_FILE_INPUTS:
+            node.setdefault("inputs", {})[API_FILE_INPUTS[cls]] = (
+                file_name or os.path.basename(v))
             n += 1
     return n
+
+
+def stage_video(cfg, video):
+    """把素材放进 ComfyUI/input（原生 LoadVideo 的取片语义）。返回 (文件名, 错误)。
+
+    同盘优先硬链接（瞬间、不占额外空间），跨盘才复制；同名同大小视为已就位。
+    """
+    src = str(video or "").strip().strip('"')
+    if not os.path.isfile(src):
+        return None, "素材不存在：%s" % src
+    indir = os.path.join(str((cfg or {}).get("comfy_dir", "") or ""), "input")
+    name = os.path.basename(src)
+    dst = os.path.join(indir, name)
+    if os.path.abspath(src) == os.path.abspath(dst):
+        return name, ""
+    try:
+        os.makedirs(indir, exist_ok=True)
+        if os.path.exists(dst):
+            if os.path.getsize(dst) == os.path.getsize(src):
+                return name, ""
+            os.remove(dst)
+        try:
+            os.link(src, dst)
+        except OSError:
+            shutil.copy2(src, dst)
+    except Exception as e:
+        return None, "放不进 ComfyUI input 目录：%r" % e
+    return name, ""
 
 
 def extract_first_frame(cfg, video):
@@ -194,6 +237,74 @@ def apply_patch(api, patch):
             node.setdefault("inputs", {}).update(over)
             n += 1
     return n
+
+
+def apply_keys(api, overrides):
+    """按**输入键名**覆盖参数（如所有带 scale 的节点）。返回改动节点数。
+
+    只改真实存在的标量输入；值为 list 的是连线（[节点id, 槽位]），动它会断图。
+    """
+    overrides = overrides or {}
+    n = 0
+    for node in api.values():
+        if not isinstance(node, dict):
+            continue
+        ins = node.get("inputs")
+        if not isinstance(ins, dict):
+            continue
+        hit = {k: v for k, v in overrides.items()
+               if k in ins and not isinstance(ins[k], list)}
+        if hit:
+            ins.update(hit)
+            n += 1
+    return n
+
+
+def apply_output_dir(api, sub):
+    """把保存节点的 filename_prefix 前缀换成 sub，保留原来的文件名部分。"""
+    sub = (sub or "").strip().strip("/\\")
+    if not sub:
+        return 0
+    n = 0
+    for node in api.values():
+        ins = node.get("inputs") if isinstance(node, dict) else None
+        if not isinstance(ins, dict):
+            continue
+        p = ins.get("filename_prefix")
+        if isinstance(p, str) and p:
+            tail = p.replace("\\", "/").split("/")[-1]
+            ins["filename_prefix"] = "%s/%s" % (sub, tail)
+            n += 1
+    return n
+
+
+def _is_uuid_type(s):
+    s = str(s or "")
+    return len(s) == 36 and s.count("-") == 4
+
+
+def has_subgraph(data):
+    """图里有没有「子图实例」节点（ComfyUI 新版画布导出；class/type 是 UUID）。"""
+    if is_ui_graph(data):
+        return any(_is_uuid_type(n.get("type"))
+                   for n in (data.get("nodes") or []) if isinstance(n, dict))
+    return any(_is_uuid_type(n.get("class_type"))
+               for n in data.values() if isinstance(n, dict))
+
+
+def find_api_sibling(cfg, name):
+    """在 workflows/ 里找同名、且是 API 格式的那份（子图画布推不了时的兜底）。"""
+    base = os.path.basename(str(name or ""))
+    if not base:
+        return None
+    root = api_dir(cfg)
+    for dirpath, _dirs, files in os.walk(root):
+        if base in files:
+            p = os.path.join(dirpath, base)
+            data, err = read_workflow(p)
+            if not err and not is_ui_graph(data) and not has_subgraph(data):
+                return p
+    return None
 
 
 def api_node_count(api):

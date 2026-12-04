@@ -13,7 +13,7 @@ import tkinter as tk
 
 from ui.base import swatch_text
 from ui.controls import CheckBox, ChipRow, Dropdown, RButton
-from ui.theme import S, f, CARD, CARD2, BORDER, TXT, TXT2
+from ui.theme import S, f, BLUE, CARD, CARD2, BORDER, TXT, TXT2
 
 TITLES = {"flashvsr": "FlashVSR 放大", "seedvr2": "SeedVR2 放大",
           "minimax": "MiniMax H3 生成"}
@@ -33,50 +33,55 @@ def build_header(parent, meta, title, tag):
     tk.Frame(parent, height=1, bg=BORDER).pack(fill="x", pady=(0, S(12)))
 
 
+def _wf_row(parent, host):
+    """工作流选择行：与右栏共用同一份清单（内置 + workflows/ 扫描 + 已加载）。"""
+    host.field_label(parent, "工作流（选中即按图跑，倍数与编码由图决定）")
+    wf = host.wf_picker(parent)
+    wf.pack(fill="x", pady=(0, S(8)))
+    return wf
+
+
+def _out_row(parent, host):
+    """输出目录行：输入框 + 浏览（选目录，转成相对 ComfyUI output 的前缀）。"""
+    host.field_label(parent, "输出目录（相对 ComfyUI output，可浏览选择）")
+    row = tk.Frame(parent, bg=CARD)
+    row.pack(fill="x", pady=(0, S(10)))
+    ent = tk.Entry(row, bg=CARD2, fg=TXT, font=f(9), insertbackground=TXT,
+                   relief="flat", highlightthickness=1, highlightbackground=BORDER,
+                   highlightcolor=BLUE)
+    ent.pack(side="left", fill="x", expand=True, ipady=S(5))
+    RButton(row, text="浏览…", command=lambda: host.pick_out_dir(ent),
+            fill=CARD2, fg=TXT, outer=CARD, font=f(9), pady=5).pack(
+                side="left", padx=(S(6), 0))
+    return ent
+
+
 def build_flashvsr(parent, meta, host):
-    """FlashVSR 表单；返回 {mode, scale, fmt, auto, run}。"""
+    """FlashVSR 表单；返回 {wf, scale, out, run}。"""
     host.fields_input(parent)
-    host.field_label(parent, "模式")
-    mode = Dropdown(parent, ["通用 · 动画", "长视频", "完整质量"], outer=CARD,
-                    font=f(10), height=S(34))
-    mode.pack(fill="x", pady=(0, S(12)))
-    mode.set("通用 · 动画")
-    host.field_label(parent, "放大倍数")
-    scale = ChipRow(parent, ["2x", "3x", "4x"], outer=CARD, default="2x",
+    wf = _wf_row(parent, host)
+    host.field_label(parent, "放大倍数（写回图里的 scale，默认跟随）")
+    scale = ChipRow(parent, ["跟随", "2x", "3x", "4x"], outer=CARD, default="跟随",
                     on_fill=meta["color"])
-    scale.pack(fill="x", pady=(0, S(12)))
-    host.field_label(parent, "编码格式")
-    fmt = Dropdown(parent, ["video/h264-mp4", "video/h265-mp4",
-                            "video/nvenc_h264-mp4", "video/nvenc_hevc-mp4"],
-                   outer=CARD, font=f(10), height=S(34))
-    fmt.pack(fill="x", pady=(0, S(12)))
-    fmt.set("video/h264-mp4")
-    auto = CheckBox(parent, "服务没跑就自动拉起", on=True,
-                    outer=CARD, color=meta["color"])
-    auto.pack(fill="x", pady=(S(6), S(12)))
+    scale.pack(fill="x", pady=(0, S(8)))
+    out = _out_row(parent, host)
     run = host.run_button(parent, "运行放大", host.run_flashvsr, meta["color"])
     host.goto_wf(parent)
-    return {"mode": mode, "scale": scale, "fmt": fmt, "auto": auto, "run": run}
+    return {"wf": wf, "scale": scale, "out": out, "run": run}
 
 
 def build_seedvr2(parent, meta, host):
-    """SeedVR2 表单；返回 {prof, res, over, run}。"""
+    """SeedVR2 表单；返回 {wf, res, out, run}。"""
     host.fields_input(parent)
-    host.field_label(parent, "档位（显存档）")
-    prof = Dropdown(parent, ["标准 · 12g", "平衡 · 16g", "极致 · 24g"], outer=CARD,
-                    font=f(10), height=S(34))
-    prof.pack(fill="x", pady=(0, S(12)))
-    prof.set("平衡 · 16g")
-    host.field_label(parent, "目标短边")
-    res = ChipRow(parent, ["720", "1080"], outer=CARD, default="1080",
+    wf = _wf_row(parent, host)
+    host.field_label(parent, "目标短边（写回图里的 resolution，默认跟随）")
+    res = ChipRow(parent, ["跟随", "720", "1080", "1440"], outer=CARD, default="跟随",
                   on_fill=meta["color"])
-    res.pack(fill="x", pady=(0, S(12)))
-    over = CheckBox(parent, "覆盖已有输出", on=False,
-                    outer=CARD, color=meta["color"])
-    over.pack(fill="x", pady=(S(6), S(12)))
+    res.pack(fill="x", pady=(0, S(8)))
+    out = _out_row(parent, host)
     run = host.run_button(parent, "运行放大", host.run_seedvr2, meta["color"])
     host.goto_wf(parent)
-    return {"prof": prof, "res": res, "over": over, "run": run}
+    return {"wf": wf, "res": res, "out": out, "run": run}
 
 
 def build_minimax(parent, meta, host, *, prompt_cache, default_prompt, on_open_web):
