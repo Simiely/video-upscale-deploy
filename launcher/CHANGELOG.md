@@ -2,6 +2,40 @@
 
 本文件记录本项目的版本变更。格式：版本号 + 日期 + 变更分类。
 
+## v1.7.9 · 2026-12-04
+
+**修 v1.7.8 预检的两处误伤，并让 VHS 老画布真正能推。**
+
+### 修复
+- V3 动态槽误判：`COMFY_AUTOGROW_V3`（ComfyMathExpression 的 `values`）没有逐槽定义，
+  连线以 `values.a` 下发。预检只认扁平键，会把能跑的 MiniMax T2V/I2V 判成
+  「缺必填 values」——现在带点同名前缀即视为已给
+- VHS 老画布丢连线：`widgets_values` 是 `{名字: 值}` 的老序列化图，转换时按名映射
+  部件值后直接返回，`images` / `video_info` 这类连线全丢（`VHS_VideoCombine`
+  缺 `images` → 400）。现在部件值按名映射、连线照写且优先
+
+### 实测（真实 ComfyUI，本机工作流目录 26 份逐份预检）
+- 24 份 PASS；仅 `FlashVSR-长视频2x-自动分段`（单节点，无保存节点）按设计拦下
+- 真实推送老序列化 `FlashVSR-放大2x-提速.json`：入队 success，产物 640×480 h264
+- MiniMax T2V/I2V（画布与 `[API]` 两份）预检 PASS
+- 新增 4 例单测（V3 动态槽 2 + 老画布字典部件 2）
+
+## v1.7.8 · 2026-12-04
+
+**推送前按 `/object_info` 预检，把 ComfyUI 的 400 变成能照做的提示。**
+
+### 新增
+- `validate_prompt(api, info)`：逐节点比对 `/object_info`，报「缺插件 / 缺必填输入 /
+  连线指向不存在的节点」；已知残次品 `VHS_VideoCombine` 缺 `images` 就是被它先拦下的
+- `fetch_object_info(cfg)`：走 NO_PROXY，避免系统代理把 127.0.0.1 代理成 502
+- object_info 有几十万字符，控制器按 URL 缓存 120 秒，只在首次推送时拉
+
+### 实测（真实 ComfyUI，非模拟）
+- FlashVSR 2x：320×240/2s 测试片 → 入队 `success`，产物 640×480 h264（倍数生效）
+- 坏图对照：删掉 `images` 的 `VHS_VideoCombine` 被预检拦下，日志点名缺哪个输入
+- SeedVR2：原生 `LoadVideo` 图预检 PASS，素材自动放进 `ComfyUI/input`
+- 顺带清掉 ComfyUI 工作流目录里 5 份旧弃用副本（含 3 份 `VHS_VideoCombine` 残次品）
+
 ## v1.7.7 · 2026-12-04
 
 **修复部署卡「工作流目录缺失」误报。**

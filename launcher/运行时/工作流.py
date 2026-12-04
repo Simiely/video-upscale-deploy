@@ -278,6 +278,49 @@ def apply_output_dir(api, sub):
     return n
 
 
+def fetch_object_info(cfg, timeout=15):
+    """取 ComfyUI 的 /object_info（走 NO_PROXY，免得被系统代理 502）。失败返回 None。"""
+    base = str((cfg or {}).get("comfy_url") or "http://127.0.0.1:8188").rstrip("/")
+    return http_json(base + "/object_info", timeout=timeout)
+
+
+def validate_prompt(api, info):
+    """按 object_info 预检 API 图：缺插件 / 缺必填输入 / 断链。返回中文问题列表。
+
+    目的：把 ComfyUI 的 400 提前变成一句能照着改的提示（例如「VHS_VideoCombine
+    缺必填输入 images」——ui_to_api 残次品的典型症状）。
+    """
+    issues = []
+    known = set(info or {})
+    ids = {str(k) for k in api}
+    for nid, node in api.items():
+        if not isinstance(node, dict):
+            continue
+        cls = str(node.get("class_type") or "")
+        if _is_uuid_type(cls):
+            issues.append("节点 #%s 是子图实例（UUID），需要同名 API 版本" % nid)
+            continue
+        if known and cls not in known:
+            issues.append("本机没有节点类型「%s」（插件未装或名字变了）" % cls)
+            continue
+        spec = ((info or {}).get(cls) or {}).get("input") or {}
+        got = node.get("inputs") or {}
+        for name, defn in (spec.get("required") or {}).items():
+            v = got.get(name)
+            if v is None:
+                # V3 动态槽（COMFY_AUTOGROW_V3 等）没有逐槽定义：连线以
+                # `values.a` 这种带点全名下发，服务端接受（见 _ui_node_inputs）。
+                # 只看扁平键会把能跑的图误判成缺必填。
+                t = _spec_type(defn)
+                if (isinstance(t, str) and t.startswith("COMFY_AUTOGROW")
+                        and any(str(k).startswith(name + ".") for k in got)):
+                    continue
+                issues.append("节点 #%s（%s）缺必填输入 %s" % (nid, cls, name))
+            elif isinstance(v, list) and len(v) == 2 and str(v[0]) not in ids:
+                issues.append("节点 #%s.%s 的连线指向不存在的节点 #%s" % (nid, name, v[0]))
+    return issues
+
+
 def _is_uuid_type(s):
     s = str(s or "")
     return len(s) == 36 and s.count("-") == 4
@@ -465,14 +508,36 @@ def _ui_node_inputs(n, defs, links, resolve):
     opt = idef.get("optional") or {}
     ui_in = {i.get("name"): i for i in n.get("inputs") or []}
     wv = n.get("widgets_values")
-    if isinstance(wv, dict):          # VHS 老序列化：{名字: 值}，按名映射
-        return {k: v for k, v in wv.items() if k in req or k in opt}, ""
 
     def link_val(lid):
         lk = links.get(lid)
         if lk is None:
             return None, "引用了找不到的连线 #%s" % lid
         return resolve(lk[1], lk[2])
+
+    def linked_inputs():
+        """把连了线的输入按 UI inputs 的 link 补成 [源节点, 槽]（连线优先于部件值）。"""
+        out = {}
+        for name, inp in ui_in.items():
+            if inp.get("link") is None:
+                continue
+            val, err = link_val(inp["link"])
+            if err:
+                return None, "输入 %s %s" % (name, err)
+            if val is not None:
+                out[name] = val
+        return out, ""
+
+    if isinstance(wv, dict):
+        # VHS 老序列化：widgets_values 是 {名字: 值}。值按名映射没错，但不能
+        # 因此跳过连线 —— 这类老图的 image / video_info 全在 inputs[].link 上，
+        # 漏掉就是 VHS_VideoCombine "缺必填输入 images"（服务端 400）。
+        inputs = {k: v for k, v in wv.items() if k in req or k in opt}
+        links_out, err = linked_inputs()
+        if err:
+            return None, err
+        inputs.update(links_out)
+        return inputs, ""
 
     wv = list(wv or [])
     inputs = {}

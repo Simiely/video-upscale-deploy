@@ -89,6 +89,7 @@ class TestWorkflowController(unittest.TestCase):
              mock.patch("controllers.workflow.rt.apply_patch", return_value=1), \
              mock.patch("controllers.workflow.rt.apply_input", return_value=1), \
              mock.patch("controllers.workflow.rt.apply_input_image", return_value=(0, "")), \
+             mock.patch.object(ctl, "_object_info", return_value=None), \
              mock.patch("controllers.workflow.rt.apply_prompt", return_value=1) as prompt:
             api, why = ctl.api_for(None, wf, "video.mp4", None, "提示词")
         self.assertEqual(api, {"A": {}})
