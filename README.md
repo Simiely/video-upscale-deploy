@@ -3,13 +3,13 @@
 > 面向 RTX 4070 Super 12G / 4070 Ti Super 16G / RTX 4090 24G 三张显卡的**可执行**本地视频放大方案。
 > 环境用 PowerShell 装，日常用图形界面跑 —— 不需要写代码。
 
-一套脚本，三种画质与速度的取舍：**日常批量用 Video2X，正式出片用 SeedVR2，FlashVSR 在中间补位。**
+一套脚本，两种画质与速度的取舍：**日常批量用 FlashVSR，正式出片用 SeedVR2。**
 
 本仓库装三件事：
 
 | 组成部分 | 位置 | 干什么 |
 |---|---|---|
-| **部署包** | 根目录 `00-ComfyUI底座/` ~ `03-SeedVR2/` | **装环境**：底座、三套引擎、ffmpeg 体检，全是 PowerShell |
+| **部署包** | 根目录 `00-ComfyUI底座/` ~ `03-SeedVR2/` | **装环境**：底座、两套引擎、ffmpeg 体检，全是 PowerShell |
 | **图形启动器** | [`launcher/`](launcher/) | **日常用**：一个窗口管住启动服务、挑输入、传参、实时看日志 |
 | **视觉增强启动器** | [`04-VisualEnhancer/`](04-VisualEnhancer/) | **方案四**：下载 / 安装 / 启动 Merserk Visual Enhancer（非 ComfyUI） |
 
@@ -18,16 +18,16 @@
 
 ---
 
-## 三套方案速览
+## 两套方案速览
 
-| | 方案一 Video2X | 方案二 FlashVSR | 方案三 SeedVR2 |
-|---|---|---|---|
-| 技术路线 | 逐帧超分（Real-CUGAN / Real-ESRGAN）+ 补帧 | 流式扩散超分（Wan2.1 底模） | 一步扩散视频修复（ByteDance） |
-| 依赖 | C++/Vulkan 便携包，不装 Python、不用 CUDA | ComfyUI + 自定义节点 | ComfyUI + 自定义节点（自带 CLI） |
-| 画质 | 一般，锐化感明显 | 好，时序稳定不闪烁 | 最好，接近"重拍"效果 |
-| 速度 | 最快，逐帧线性增长，分钟级 | 扩散类里最快 | 最慢，数小时级 |
-| 显存 | 很低（Vulkan 推理，通常 2 GB 以内） | 6–16 GB 可调 | 3B FP8 权重约 3.4 GB 起 |
-| 适合场景 | 批量出草稿、番剧、老片快速放大 | 真人短视频、直播切片精修 | 关键镜头、成片交付 |
+| | 方案二 FlashVSR | 方案三 SeedVR2 |
+|---|---|---|
+| 技术路线 | 流式扩散超分（Wan2.1 底模） | 一步扩散视频修复（ByteDance） |
+| 依赖 | ComfyUI + 自定义节点 | ComfyUI + 自定义节点（自带 CLI） |
+| 画质 | 好，时序稳定不闪烁 | 最好，接近"重拍"效果 |
+| 速度 | 扩散类里最快 | 最慢，数小时级 |
+| 显存 | 6–16 GB 可调 | 3B FP8 权重约 3.4 GB 起 |
+| 适合场景 | 真人短视频、直播切片精修 | 关键镜头、成片交付 |
 
 ### 三张卡怎么分配
 
@@ -35,14 +35,14 @@
 
 ### 方案四：Merserk Visual Enhancer（非 ComfyUI，可选）
 
-不装节点、不占 ComfyUI 环境，走 DLSS 5 / DLSS SR / RTX VSR 的实时增强路线，与前三套互不干扰。
+不装节点、不占 ComfyUI 环境，走 DLSS 5 / DLSS SR / RTX VSR 的实时增强路线，与前两套互不干扰。
 用法、模型限制与打包见 [04-VisualEnhancer/README.md](04-VisualEnhancer/README.md)。
 
 ## 环境要求
 
 - Windows 10 / 11
-- NVIDIA 显卡 + 较新驱动（方案二、三需要 CUDA，方案一需要 Vulkan）
-- git、Python 3.12 或 3.13（方案一不需要）
+- NVIDIA 显卡 + 较新驱动（方案二、三需要 CUDA）
+- git、Python 3.12 或 3.13
 - **ffmpeg（方案三需要）**：SeedVR2 的 CLI 只认 PATH 上的裸命令 `ffmpeg`，且要求是
   **支持 rawvideo + libx264/libx265 的完整构建**。推荐直接放到 `<UPSCALE_ROOT>\ffmpeg\bin\`
   并把该目录加进**用户级 PATH** —— 详见 [docs/使用指南.md](docs/使用指南.md) 常见问题第 8 条
@@ -54,32 +54,39 @@
 # 0. 环境体检（只读，随时可重跑，不改任何东西）
 powershell -ExecutionPolicy Bypass -File .\检查环境.ps1
 
-# 1. 方案一：Video2X（最快见效，不依赖 Python）
-powershell -ExecutionPolicy Bypass -File .\01-Video2X\安装Video2X.ps1
-
-# 2. ComfyUI 底座（方案二、三共用，只需装一次）
+# 1. ComfyUI 底座（方案二、三共用，只需装一次）
 powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\安装ComfyUI.ps1
 
-# 3. 方案二：FlashVSR
+# 2. 方案二：FlashVSR
 powershell -ExecutionPolicy Bypass -File .\02-FlashVSR\安装FlashVSR.ps1
 
-# 4. 方案三：SeedVR2（档位按显卡选：12g / 16g / 24g）
-powershell -ExecutionPolicy Bypass -File .\03-SeedVR2\安装SeedVR2.ps1 -Profile 12g
+# 3. 方案三：SeedVR2（不传 -Profile 时按显存自动选 12g / 16g / 24g）
+powershell -ExecutionPolicy Bypass -File .\03-SeedVR2\安装SeedVR2.ps1
 ```
 
 装完环境就能开图形界面，日常不必再碰命令行 —— 见下面「图形界面」一节。
 
+### 版本管理（更新 / 卸载）
+
+安装脚本默认装 `versions.json` 里**已验证**的版本；加 `-Latest` 才追远端最新，自检通过后自动回写。
+
+```powershell
+.\版本管理.ps1                  # 锁定版本 vs 实际安装版本
+.\版本管理.ps1 -CheckRemote     # 顺便对比远端最新（联网）
+.\版本管理.ps1 -Update flashvsr # 更新某个组件（comfyui/flashvsr/seedvr2/all）
+.\版本管理.ps1 -Uninstall seedvr2
+```
+
+卸载也可以直接跑对应安装脚本加 `-Uninstall`；默认要输入 `DELETE` 二次确认，`-Yes` 跳过。
+
 ## 快速开始
 
 ```powershell
-# 方案一：通用/真人素材 2 倍，最快
-powershell -File .\01-Video2X\批量放大.ps1 -InputPath "E:\VideoUpscale\input" -Scale 2
-
 # 方案二：4090 上 4 倍
 powershell -File .\02-FlashVSR\批量放大.ps1 -InputPath "E:\VideoUpscale\input" -Scale 4
 
-# 方案三：按档位批量（直接用节点自带 CLI，不用先开 ComfyUI）
-powershell -File .\03-SeedVR2\批量放大.ps1 -InputPath "E:\VideoUpscale\input" -Profile 12g
+# 方案三：按档位批量（不传 -Profile 时按显存自动选，直接用节点自带 CLI，不用先开 ComfyUI）
+powershell -File .\03-SeedVR2\批量放大.ps1 -InputPath "E:\VideoUpscale\input"
 ```
 
 ### 图形界面（不用命令行）
@@ -118,7 +125,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 | [docs/使用指南.md](docs/使用指南.md) | 命令行用户 | 执行顺序、每个步骤的作用、全部参数说明、显卡分配、图形界面连线表、常见问题、修订记录（图形启动器见 [launcher/README.md](launcher/README.md)） |
 | [docs/目录结构.md](docs/目录结构.md) | 使用者 / 开发者 | 逐文件注释的完整目录树 |
 | [docs/架构.md](docs/架构.md) | 开发者 | 组件职责、`common.ps1` 能力、两条批量通道、关键设计决策、性能基准 |
-| [docs/问题记录/](docs/问题记录/) | 开发者 | 20 条踩坑，一坑一篇（编码 / 档位名 / 权重 / 编码器 / 代理…） |
+| [docs/问题记录/](docs/问题记录/) | 开发者 | 18 条踩坑，一坑一篇（编码 / 档位名 / 权重 / 编码器 / 代理…） |
 | [docs/MiniMax-H3-使用指南.md](docs/MiniMax-H3-使用指南.md) | H3 使用者 | 三路线对比 / 决策树 / 下载清单 / 参数 / 排错（原 `minimax-h3-local-deploy`） |
 | [docs/MiniMax-H3-实测-路线B-4070TiSuper16G.md](docs/MiniMax-H3-实测-路线B-4070TiSuper16G.md) | H3 使用者 | 16G 单机实测：3 分 13 秒/条 + 显存/内存峰值 + 无头运行 |
 | [docs/MiniMax-H3-DEVELOPMENT.md](docs/MiniMax-H3-DEVELOPMENT.md) | H3 开发者 | 8 条 H3 专属坑（加载被杀、int8 慢 3 倍、NVFP4 选型、GGUF 等） |
@@ -133,7 +140,6 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 
 ## 参考来源
 
-- Video2X：<https://github.com/k4yt3x/video2x>（命令行文档：<https://docs.video2x.org/command-line.html>）
 - FlashVSR：原模型 <https://github.com/OpenImagingLab/FlashVSR>，ComfyUI 节点 <https://github.com/lihaoyun6/ComfyUI-FlashVSR_Ultra_Fast>
 - SeedVR2：原模型 <https://github.com/ByteDance-Seed/SeedVR>，ComfyUI 节点 <https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler>
 - VideoHelperSuite：<https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite>

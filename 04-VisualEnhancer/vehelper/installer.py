@@ -10,7 +10,14 @@ def extract(zip_path, dest):
     try:
         with zipfile.ZipFile(zip_path) as z:
             z.extractall(dest)
-    except (OSError, zipfile.BadZipFile) as exc:
+    except zipfile.BadZipFile as exc:
+        # CRC/解压阶段才发现坏包：删掉，下次点击才会重新下载，而不是永久复用
+        try:
+            os.remove(zip_path)
+        except OSError:
+            pass
+        raise InstallError("压缩包损坏，已删除，请重新下载：%s" % exc) from exc
+    except OSError as exc:
         raise InstallError("解压失败：%s" % exc) from exc
 
 

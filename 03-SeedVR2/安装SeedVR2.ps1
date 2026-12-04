@@ -21,16 +21,28 @@
 #>
 
 param(
-  [ValidateSet('12g', '16g', '24g', 'all')]
-  [string]$Profile = '12g',
+  # 默认 auto：按 nvidia-smi 的总显存自动选 12g / 16g / 24g；探测不到会报错。
+  [ValidateSet('auto', '12g', '16g', '24g', 'all')]
+  [string]$Profile = 'auto',
 
   # 额外再下一份 3B GGUF Q4（体积小，显存极度紧张时用），任何档位都能叠加
-  [switch]$AlsoGguf
+  [switch]$AlsoGguf,
+
+  [switch]$Latest,        # 追最新：已有节点更新到远端 HEAD，权重用 main
+  [switch]$Uninstall,     # 卸载 SeedVR2 节点与权重
+  [switch]$Yes            # 卸载时跳过 DELETE 确认
 )
 
 . "$PSScriptRoot\..\common.ps1"
 
 Write-Host "===== 方案三：安装 ComfyUI + SeedVR2 =====" -ForegroundColor White
+
+if ($Uninstall) {
+  Assert-ComfyStopped
+  Remove-ProjectPath -Path (Join-Path $COMFY_NODES 'seedvr2_videoupscaler') -Label 'SeedVR2 节点' -Yes:$Yes
+  Remove-ProjectPath -Path (Join-Path $COMFY_MODEL 'SEEDVR2') -Label 'SeedVR2 权重' -Yes:$Yes
+  exit 0
+}
 
 # ---------- 1. 环境检查 ----------
 Write-Step 1 5 "检查环境"
@@ -38,6 +50,10 @@ Show-Gpu
 Assert-ComfyReady
 Write-Done "ComfyUI 虚拟环境已就绪：$COMFY_PY"
 New-ProjectDirs
+
+# 权重精度必须跟显存匹配：小显存装 24g 档的 7B 权重，装完也跑不动。
+$Profile = Resolve-SeedVr2Profile -Profile $Profile
+Write-Done "权重档位：$Profile（按显存自动匹配）"
 
 # 注意：这里要的是「完整版」ffmpeg（能读 rawvideo），不能只看 PATH 上有没有 ffmpeg——
 # 精简构建（如 TRAE 自带的 --disable-everything 版本）会被 Test-Cmd 误判为可用。
@@ -54,8 +70,10 @@ if (-not $ffOk) {
 
 # ---------- 2. 安装节点 ----------
 Write-Step 2 5 "安装 SeedVR2 节点"
+$svPin = Get-VersionPin -Section 'nodes' -Name 'seedvr2_videoupscaler'
 Install-ComfyNode -RepoUrl 'https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler.git' `
-                  -DirName 'seedvr2_videoupscaler'
+                  -DirName 'seedvr2_videoupscaler' `
+                  -Commit $(if ($svPin) { $svPin.commit } else { '' }) -Latest:$Latest
 
 # ---------- 3. 下载权重 ----------
 Write-Step 3 5 "下载权重到 models\SEEDVR2（走 $HF_ENDPOINT）"
@@ -96,10 +114,13 @@ if ($Profile -eq 'all') {
   $want['AInVFX/SeedVR2_comfyUI'] += @($GGUF_7B)
 }
 
+$revs = @{}
 foreach ($repo in $want.Keys) {
   $files = @($want[$repo] | Sort-Object -Unique)
   if ($files.Count -eq 0) { continue }
-  Invoke-HfDownload -Repo $repo -LocalDir $modelDir -Include ($files -join ',')
+  $rev = Resolve-HfRevision -Repo $repo -Latest:$Latest
+  $revs[$repo] = $rev
+  Invoke-HfDownload -Repo $repo -LocalDir $modelDir -Include ($files -join ',') -Revision $rev
 }
 
 # ---------- 4. 校验 ----------
@@ -130,3 +151,15 @@ Write-Host ""
 Write-Host "安装完成。接下来：" -ForegroundColor Green
 Write-Host "  1) 命令行批量放大：powershell -File `"$PSScriptRoot\批量放大.ps1`" -InputPath `"$INPUT_DIR`" -Profile $Profile" -ForegroundColor Gray
 Write-Host "  2) 网页界面里用：powershell -File `"$PSScriptRoot\..\00-ComfyUI底座\启动ComfyUI.ps1`"" -ForegroundColor Gray
+
+# CLI 自检通过才算验证成功；-Latest 的版本此时才回写 versions.json。
+if ($Latest) {
+  $svDir = Join-Path $COMFY_NODES 'seedvr2_videoupscaler'
+  $h = Get-GitHead -Path $svDir
+  if ($h) { Set-VersionLock -Section 'nodes' -Name 'seedvr2_videoupscaler' -Value $h -Describe (Get-GitDescribe -Path $svDir) }
+  foreach ($repo in $revs.Keys) {
+    Set-VersionLock -Section 'hf' -Name $repo -Value $revs[$repo]
+  }
+}
+
+exit 0

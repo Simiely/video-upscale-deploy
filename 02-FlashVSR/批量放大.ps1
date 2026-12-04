@@ -3,7 +3,7 @@
   作用：不开网页、纯命令行批量跑 FlashVSR 超分。
         原理：ComfyUI 本身是个 HTTP 服务，脚本把「工作流」以 API 格式 POST 给
               http://127.0.0.1:8188/prompt，等它跑完再把结果文件搬走。
-              这样就能像方案一那样丢一个文件夹进去，出来一批成品。
+              这样就能丢一个文件夹进去，出来一批成品。
 
   示例：
     # 4 倍放大整个输入目录（4090 建议这么跑）
@@ -36,10 +36,25 @@ param(
   [string]$Url = '',
   [int]$TimeoutSec = 14400,
   [switch]$AutoStart,           # 服务没在跑时自动启动 ComfyUI
+  [switch]$HasAudio,            # 强制按「有音轨」连接 audio（ffprobe 判断不了时必填）
+  [switch]$NoAudio,             # 强制按「无音轨」处理，不把 audio 接进工作流
   [switch]$Overwrite
 )
 
 . "$PSScriptRoot\..\common.ps1"
+
+if ($HasAudio -and $NoAudio) {
+  throw '-HasAudio 与 -NoAudio 只能二选一'
+}
+# 没 ffprobe 就完全判断不了音轨；批量目录里可能有有声也有无声的素材，
+# 所以不能用一个默认值蒙过去，必须让用户明确二选一。
+if (-not $HasAudio -and -not $NoAudio -and -not (Get-FfprobeExe)) {
+  throw @"
+未找到 ffprobe，无法判断素材有没有音轨。
+  1) 装完整版 ffmpeg（含 ffprobe）后重跑；或
+  2) 显式指定：-HasAudio（素材都有音轨）/ -NoAudio（素材都没有音轨）
+"@
+}
 
 if ($Url) { $COMFY_URL = $Url }
 
@@ -107,11 +122,25 @@ foreach ($f in $files) {
   $before = @(Get-ChildItem $comfyOutDir -File -Filter "$base`_*" -ErrorAction SilentlyContinue |
               ForEach-Object { $_.FullName })
 
+  # 音轨决策：显式参数优先，否则逐文件探测。判断不了时**不猜**——
+  # 猜「有」会让无音轨素材在 VHS 节点直接报错，猜「无」会静默丢掉原声。
+  $hasAudio = $true
+  if ($NoAudio) {
+    $hasAudio = $false
+  } elseif (-not $HasAudio) {
+    $probe = Test-HasAudio -Path $f.FullName
+    if ($null -eq $probe) {
+      Write-Note "无法判断是否有音轨（ffprobe 读取失败）；请加 -HasAudio 或 -NoAudio 后重跑：$($f.Name)"
+      $fail++; continue
+    }
+    $hasAudio = [bool]$probe
+  }
+
   # API 格式工作流：节点ID -> 节点类型 + 输入
   #   1 VHS_LoadVideoPath  读视频成帧序列（0=IMAGE, 2=audio, 3=video_info）
   #   2 VHS_VideoInfo      从视频信息里取原始帧率（0=source_fps）
   #   3 FlashVSRNode       真正的超分
-  #   4 VHS_VideoCombine   帧序列写回 mp4，并保留原音轨
+  #   4 VHS_VideoCombine   帧序列写回 mp4（有音轨时才接回原声）
   $prompt = @{
     '1' = @{
       class_type = 'VHS_LoadVideoPath'
@@ -138,10 +167,13 @@ foreach ($f in $files) {
         images = @('3', 0); frame_rate = @('2', 0); loop_count = 0
         filename_prefix = "upscaled/$base"; format = $Format
         pingpong = $false; save_output = $true
-        audio = @('1', 2)
       }
     }
   }
+
+  # 只有确认有音轨才连 audio 输入。VHS_LoadVideoPath 的 audio 是惰性取流，
+  # 源文件没有音轨流时下游引用它会直接 "Output file does not contain any stream"。
+  if ($hasAudio) { $prompt['4'].inputs['audio'] = @('1', 2) }
 
   # 编码质量参数按格式分派：h264/h265-mp4 用 crf，nvenc_* 用 bitrate+megabit。
   # 两套格式的 widget 定义不同（见 VideoHelperSuite 的 video_formats\*.json），
@@ -165,6 +197,7 @@ foreach ($f in $files) {
   $after = @(Get-ChildItem $comfyOutDir -File -Filter "$base`_*" -ErrorAction SilentlyContinue |
              ForEach-Object { $_.FullName })
   $new = @($after | Where-Object { $before -notcontains $_ } |
+           Where-Object { [IO.Path]::GetExtension($_) -match '^\.(mp4|mkv|mov|webm)$' } |
            Sort-Object { (Get-Item $_).LastWriteTime } -Descending)
 
   if ($new.Count -eq 0) {
@@ -172,7 +205,16 @@ foreach ($f in $files) {
     $fail++; continue
   }
 
-  Move-Item -Path $new[0] -Destination $outFile -Force
+  try {
+    Move-Item -Path $new[0] -Destination $outFile -Force -ErrorAction Stop
+  } catch {
+    Write-Note "移动输出失败：$($_.Exception.Message)"
+    $fail++; continue
+  }
+  if (-not (Test-Path $outFile)) {
+    Write-Note "移动后找不到输出文件：$outFile"
+    $fail++; continue
+  }
   $mb = [math]::Round((Get-Item $outFile).Length / 1MB, 1)
   Write-Done ("完成，用时 {0:hh\:mm\:ss}，输出 {1} MB" -f $sw.Elapsed, $mb)
   $ok++
@@ -181,3 +223,7 @@ foreach ($f in $files) {
 Write-Host ""
 Write-Host "全部结束：成功 $ok / 跳过 $skip / 失败 $fail" -ForegroundColor Green
 Write-Host "输出目录：$OutDir" -ForegroundColor Gray
+# 退出码要能让调用方（启动器 / 计划任务 / CI）看见失败。
+# 成功也要显式 exit 0：脚本里跑过很多原生命令，$LASTEXITCODE 可能停在非 0 上。
+if ($fail -gt 0) { exit 1 }
+exit 0

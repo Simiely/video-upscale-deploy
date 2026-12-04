@@ -10,8 +10,6 @@
 | [SeedVR2 的 7B FP8 权重下不到](SeedVR2-7B-FP8-权重下不到.md) | `seedvr2_ema_7b_fp8_e4m3fn.safetensors` 不在节点注册表里；注册表内的 7B FP8 是 `_mixed_block35_fp16` 变体，且只在 `AInVFX` 仓库。 |
 | [上游 README 写了 CLI 参数，代码里却没有](上游README写了CLI参数代码里却没有.md) | `--allow_vram_overflow` 出现在 SeedVR2 仓库 README 的「Performance Optimization」一节，但 v2.5.24 的 `inference_cli.py` 没实现它，传了直接报错退出。 |
 | [给 NVENC 编码器传 crf 被静默忽略](NVENC编码器传crf被静默忽略.md) | VideoHelperSuite 的 `nvenc_*` 格式定义里没有 `crf`，用的是 `bitrate` + `megabit`。 |
-| [Video2X 的模型名与缩放倍数不是任意组合](Video2X模型名与缩放倍数不是任意组合.md) | 合法模型只有 3+3+14 个；且 `models-pro` 没有 4 倍、`models-nose` 只有 2 倍、`realesrgan-plus` 只有 4 倍。 |
-| [Video2X 列设备用了旧版参数名](Video2X列设备用了旧版参数名.md) | 6.4.0 用 `--list-devices` / `-l` 列设备、`--device` / `-d` 选设备；`--list-gpus` 是旧版写法。 |
 | [FlashVSR 缺少 posi_prompt.pth 导致节点导入失败](FlashVSR缺posi_prompt导致节点导入失败.md) | 这个文件不在 HuggingFace 权重里，而是随节点仓库提交，由 `nodes.py` 从节点目录自身加载。 |
 | [用 import_module 做节点冒烟测试永远失败](用import_module做节点冒烟测试永远失败.md) | `custom_nodes` 下的目录名带连字符且不是 Python 包，`importlib.import_module("custom_nodes.ComfyUI-FlashVSR_Ultra_Fast")` 必然失败，会误导成"安装失败"。 |
 | [靠文件名集合判断批量产物会误判](靠文件名集合判断批量产物会误判.md) | 同名文件被覆盖时，新旧文件名集合完全一样，脚本会误判成"没有生成输出"。 |

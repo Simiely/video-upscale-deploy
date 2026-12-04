@@ -42,7 +42,7 @@ def deploy_inventory(cfg):
     """
     rows = []
     for it in dl.DEPLOY_ITEMS:
-        root = _resolve_deploy_root(cfg, it.get("root", "comfy_dir"))
+        root = resolve_deploy_root(cfg, it.get("root", "comfy_dir"))
         # 判定清单：多数项写死在 部署清单 里；「工作流目录」留空 = 以部署仓库 workflows/
         # 实际有哪些 json 为准（动态），这样上游加工作流不用改代码。
         # 文件名要带 WORKFLOW_PREFIX —— 「恢复」铺的就是带前缀的名字（防与画布原件撞名）。
@@ -178,10 +178,10 @@ def restore_workflows(cfg):
     return copied, skipped, "工作流目录：%s" % dst
 
 
-def _resolve_deploy_root(cfg, root):
+def resolve_deploy_root(cfg, root):
     """把 部署清单 的 root 字段解析成实际目录。
 
-    root 可能是：配置键名（"comfy_dir"/"ffmpeg_dir"，取 cfg 值）或绝对路径（如 Video2X 的 C:\\AI\\Video2X）。
+    root 可能是：配置键名（"comfy_dir"/"ffmpeg_dir"，取 cfg 值）或绝对路径。
     """
     if not root:
         return ""
@@ -343,12 +343,16 @@ def hf_pull(repo, path, dest_path, expect=None, on_progress=None, sha256=None):
     dest_dir = os.path.dirname(dest_path)
     if dest_dir:
         os.makedirs(dest_dir, exist_ok=True)
-    if expect and os.path.exists(dest_path) and os.path.getsize(dest_path) >= expect:
-        if not sha256:
-            return True, os.path.getsize(dest_path), "已存在且大小达标，跳过"
-        if _sha256_file(dest_path).lower() == sha256.lower():
-            return True, os.path.getsize(dest_path), "已存在且校验通过，跳过"
-        _quarantine(dest_path)          # 大小对但校验不过 = 之前拼坏的残件，改名别再续传
+    if expect and os.path.exists(dest_path):
+        have = os.path.getsize(dest_path)
+        if have == expect:
+            if not sha256:
+                return True, have, "已存在且大小达标，跳过"
+            if _sha256_file(dest_path).lower() == sha256.lower():
+                return True, have, "已存在且校验通过，跳过"
+            _quarantine(dest_path)          # 大小对但校验不过 = 之前拼坏的残件，改名别再续传
+        elif have > expect:
+            _quarantine(dest_path)          # 比远端还大：续传只会越拼越坏
 
     try:
         segments = int(os.environ.get("HF_CONNECTIONS", "8") or 8)
@@ -402,8 +406,11 @@ def _parallel_download(url, dest_path, total, segments, on_progress, proxy=""):
     part_dir = dest_path + ".parts"
     os.makedirs(part_dir, exist_ok=True)
     base = os.path.getsize(dest_path) if os.path.exists(dest_path) else 0
-    if base >= total:
+    if base == total:
         return True, base, "完成 %s（已存在）" % human_size(base)
+    if base > total:
+        return False, base, "已有文件比远端大：%s / %s，请删除后重下" % (
+            human_size(base), human_size(total))
     span = total - base
     seg = span // segments
     if seg <= 0:
@@ -425,7 +432,10 @@ def _parallel_download(url, dest_path, total, segments, on_progress, proxy=""):
     for start, end, part in plan:
         got = os.path.getsize(part) if os.path.exists(part) else 0
         seg_len = end - start + 1
-        if got >= seg_len:
+        if got > seg_len:                 # 超长残段：不能接着追加
+            os.remove(part)
+            got = 0
+        if got == seg_len:
             continue
         cmd = [_curl_exe(), "-sL", "--fail",
                "--retry", "8", "--retry-delay", "5", "--retry-all-errors",
@@ -434,7 +444,7 @@ def _parallel_download(url, dest_path, total, segments, on_progress, proxy=""):
         if proxy and proxy.lower() != "none":
             cmd += ["-x", proxy]
         fh = open(part, "ab")
-        procs.append((subprocess.Popen(cmd, stdout=fh, stderr=subprocess.PIPE,
+        procs.append((subprocess.Popen(cmd, stdout=fh, stderr=subprocess.DEVNULL,
                                       creationflags=NO_WINDOW), fh))
 
     last = -1
@@ -489,9 +499,11 @@ def _quarantine(path):
 
 def _curl_download(url, dest_path, total, on_progress, proxy=""):
     """跑一次 curl 下载（支持续传），每秒回报进度。返回 (ok, 大小, 说明)。"""
-    cmd = [_curl_exe(), "-L", "--fail", "-C", "-",
+    # -sS：静默进度条，只保留错误。进度条默认写 stderr，而这里在进程结束前不读管道；
+    # 长下载（如 ffmpeg 150 MB）会把 4 KB 管道写满，curl 阻塞后表现为“永久卡住”。
+    cmd = [_curl_exe(), "-L", "--fail", "-sS", "-C", "-",
            "--retry", "8", "--retry-delay", "5", "--retry-all-errors",
-           "--connect-timeout", "30", "-o", dest_path]
+           "--connect-timeout", "30", "--max-time", "7200", "-o", dest_path]
     if proxy and proxy.lower() != "none":
         cmd += ["-x", proxy]
     cmd.append(url)
@@ -520,8 +532,8 @@ def _curl_download(url, dest_path, total, on_progress, proxy=""):
     size = os.path.getsize(dest_path) if os.path.exists(dest_path) else 0
     if proc.returncode != 0:
         return False, size, "curl 退出码 %s：%s" % (proc.returncode, _curl_tail(tail))
-    if total and size < total:
-        return False, size, "大小不足：%s / %s（再点一次会断点续传）" % (
+    if total and size != total:
+        return False, size, "大小不符：%s / %s（再点一次会断点续传）" % (
             human_size(size), human_size(total))
     return True, size, "完成 %s" % human_size(size)
 
@@ -559,7 +571,7 @@ def disk_check(cfg, item):
     need 取值优先级：expect 之和（权重类，字节数精确）→ install_bytes（脚本类估算）。
     两样都没有（底座/节点等体积未知）时 need=0，直接放行 —— 不假装知道体积。
     """
-    root = _resolve_deploy_root(cfg, item.get("root", "comfy_dir"))
+    root = resolve_deploy_root(cfg, item.get("root", "comfy_dir"))
     need = 0
     if item.get("expect"):
         need = sum(x for x in dl.expects_of(item) if x)
@@ -593,7 +605,7 @@ def gh_download(url, dest_path, expect=None, on_progress=None):
         host = cand.split("/")[2] if "//" in cand else cand
         total = _probe_total(cand) or (expect or 0)
         ok, size, msg = _curl_download(cand, dest_path, total, on_progress, proxy)
-        if ok and (not expect or size >= expect):
+        if ok and (not expect or size == expect):
             return True, size, "%s · %s" % (host, msg)
         last = "%s：%s" % (host, msg)
     size = os.path.getsize(dest_path) if os.path.exists(dest_path) else 0

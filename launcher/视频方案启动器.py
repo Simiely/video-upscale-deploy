@@ -13,36 +13,39 @@
   * 子进程异步 + 日志实时回传（SeedVR2 一跑 20+ 分钟，绝不能卡 UI）
   * ffmpeg 目录显式前置 PATH，不依赖注册表
   * 探测 ComfyUI 必须绕开系统代理（Clash 会把 127.0.0.1 也代理掉，返回 502）
-  * 跨线程不得直接操作 Tk 控件：后台线程只把结果投递回主线程（root.after）再刷新
+  * 跨线程不得直接操作 Tk 控件：后台线程只把结果投递回主线程（uiqueue / root.after）再刷新
 """
-import copy
 import json
 import os
 import queue
 import sys
 import subprocess
-import threading
-import time
 
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 
 import ui_kit
+from ui import branding, engine_forms
 import 运行时 as rt
 import 部署清单 as dl
 import 部署下载 as dw
+from controllers.jobs import JobRunner
+from controllers.service import ServiceController
+from controllers.deploy import DeployController
+from controllers.tasks import TaskController
+from controllers.workflow import WorkflowController
 from ui_kit import (
-    S, f, mono,
+    S, f,
     BG, CARD, CARD2, BORDER, TXT, TXT2,
-    BLUE, PURP, TEAL, GREEN, AMBER, RED, DARKTX, MUTED,
-    RoundedFrame, RButton, swatch_text, NavItem, Dropdown, ChipRow,
-    CheckBox, ProgressBar,
+    BLUE, PURP, TEAL, GREEN, AMBER, DARKTX, MUTED,
+    RoundedFrame, RButton, swatch_text, NavItem, Dropdown,
+    ProgressBar, ScrollFrame, LogView,
 )
 
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.6.2"                                  # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.7.0"                                  # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -87,10 +90,8 @@ if os.path.exists(_cfg_path):                       # 允许用同名 JSON 覆�
     except Exception as e:
         print("配置文件读取失败，用默认值：", e)
 
-import 服务面板
 import 部署卡
-服务面板.CONFIG = CONFIG    # mixin 与主程序共用同一份配置字典（原地 update，引用不变）
-部署卡.CONFIG = CONFIG      # 同上：部署卡也是 App 的基类，共用同一个字典
+部署卡.CONFIG = CONFIG      # 部署卡是 App 的基类，与主程序共用同一个配置字典
 
 def engine_ps(engine):
     """引擎批量放大脚本的路径。
@@ -101,8 +102,6 @@ def engine_ps(engine):
     return os.path.join(CONFIG["deploy_root"], engine, "批量放大.ps1")
 
 strip_ansi = rt.strip_ansi        # 日志清洗：剥掉 ComfyUI 新版注入的 ANSI 颜色码
-
-MAX_LOG_LINES = 2000           # 日志区保留的最大行数，超出自动裁剪（防长任务日志无限增长拖慢 UI）
 
 # ---------------------------------------------------------------- 内置工作流 / 引擎数据
 ENG = {
@@ -138,15 +137,24 @@ def _write_crash(kind, exc_type, exc, tb):
     rt.write_crash(_CRASH_LOG_PATH, kind, exc_type, exc, tb)
 
 
-class App(服务面板.服务面板, 部署卡.部署卡):
+class App(部署卡.部署卡):
     # 类级默认：切引擎时要先读 mm_prompt 再重建卡片（v1.2.21 的"切走再切回不丢提示词"），
     # 首次进入时它还没被赋值 —— 声明在类级既表达"这是个可缺省成员"，也消掉 pylint E0203。
     mm_prompt = None
 
     def __init__(self, root):
         self.root = root
+        self._init_window()
+        self._init_state()
+        self._init_logfile()
+        self._build_ui()
+        self._bootstrap()
+
+    def _init_window(self):
+        root = self.root
         root.title("ComfyUI 启动器 " + APP_VER)
         root.configure(bg=BG)
+        branding.apply_window_icon(root)      # 标题栏 / 任务栏图标（缺失时静默跳过）
         # 尺寸按"内容需求"倒推：上排要同时容下中栏引擎卡（~497）与右栏（服务卡 128 + 工作流卡
         # 含详情 ~500），下排运行日志再要 ~276 —— 取 960 高，日志才有十几行可看。
         # （v1.2.4 是 900 高且给上排 weight=1，日志文本区只剩 84px / 约 4 行。）
@@ -160,37 +168,76 @@ class App(服务面板.服务面板, 部署卡.部署卡):
                                        max(0, (scr_w - w) // 2), max(0, (scr_h - h) // 2 - S(20))))
         root.minsize(min(S(1040), avail_w), min(S(940), avail_h))
 
+    def _init_state(self):
         self.logq = queue.Queue()
         self.uiqueue = queue.Queue()    # 后台线程 → 主线程的回调队列（tkinter 非线程安全，禁止跨线程碰控件）
-        self.svc_proc = None            # ComfyUI 进程句柄
-        self.task_proc = None           # 当前批量任务进程
-        self.task_name = ""
+        self.jobs = JobRunner(self.uiqueue.put)   # 后台任务统一入口：同名任务未结束会拒绝重入
+        self.tasks = TaskController(
+            CONFIG,
+            log=self.log,
+            post=self.uiqueue.put,
+            jobs=self.jobs,
+            notify=self._notify,
+            set_task_ui=self._set_task_ui,
+        )
         self._closing = False
-        self._svc_starting = False      # 启动中锁：防止就绪前连点起多个 ComfyUI 进程
-        self._log_lines = 0             # 日志区当前行数（自维护，用于裁剪，不依赖 Text.count）
-        self._loaded_api = None         # 已加载的本地工作流（API 格式 JSON）
-        self._local_wfs = {}            # 本次运行加载过的本地 .json：文件名 → 图（下拉里能再选回来）
-        self._scanned = {}              # v1.2.14 ComfyUI 工作流目录扫描结果：文件名 → 图（选中才读，惰性）
-        self._wf_api = {}               # UI 图转好的 API 图缓存：文件名 → 图（转换要 /object_info，别反复转）
-        self._objinfo = None            # /object_info 缓存（1MB+，一次会话取一回；「刷新」会清）
-        self._wf_alias = dict(CONFIG.get("wf_alias") or {})   # 工作流备注名：原名 → 备注名（落盘）
-        self._cur_wf_src = None         # 当前选中的本地/扫描工作流**原名**（转换缓存与备注的键）
-        self._active_wf_id = None
-        self._probe_state = {"alive": False, "starting": False, "own": False,
-                             "version": "?", "gpu": ""}
+        self.service = ServiceController(
+            CONFIG,
+            log=self.log,
+            notify=self._notify,
+            post=self.uiqueue.put,
+            jobs=self.jobs,
+            closing=lambda: self._closing,
+            set_primary=self._set_primary_enabled,
+        )
+        self.deploy = DeployController(
+            CONFIG,
+            log=self.log,
+            post=self.uiqueue.put,
+            jobs=self.jobs,
+            set_row=self._set_deploy_row,
+            refresh=lambda: self._refresh_deploy(verbose=True),
+            on_restored=self._after_deploy_restore,
+            closing=lambda: self._closing,
+        )
+        self.workflow = WorkflowController(
+            CONFIG, WORKFLOWS,
+            config_path=_cfg_path,
+            log=self.log,
+            jobs=self.jobs,
+            comfy_alive=self.service.comfy_alive,
+        )
         self._run_btn = None            # 当前引擎卡上的「运行」按钮
         self._top_need = 0              # 上排内容实测高度（_sync_top_height 写回 rowconfigure）
         self._ui_ready = False          # UI 搭完前不触发上排高度自适配
         self._sync_pending = False      # after_idle 合并标记
         self._syncing = False           # 上排高度实测中（防 update_idletasks 重入）
-        self._nvsmi_ok = True           # nvidia-smi 是否可用（不可用就不再反复起进程）
+
+    def _notify(self, kind, title, msg):
+        """控制器只说要弹什么，弹窗方式留在 UI 层。"""
+        if kind == "warning":
+            messagebox.showwarning(title, msg)
+        else:
+            messagebox.showerror(title, msg)
+
+    def _set_primary_enabled(self, enabled):
+        btn = getattr(self, "btn_primary", None)
+        if btn is not None:
+            btn.set_state("normal" if enabled else "disabled")
+
+    def _after_deploy_restore(self):
+        """部署仓库资源铺完后：刷新清单，并刷新工作流下拉。"""
+        self._refresh_deploy(verbose=True)
+        self._rescan_wf_dir()
+
+    def _init_logfile(self):
         # 日志落盘旁路（v1.2.8）：默认关闭；关着时是 NoopLog，日志漏斗处就不必判空
         rt.prune_logs(CONFIG["log_dir"])               # 先清 7 天前的旧日志，再开新文件
         self.logfile = rt.LogFile(CONFIG["log_dir"]) if CONFIG.get("log_to_file") else rt.NoopLog()
         if self.logfile.degraded:
             self.log("[日志] 落盘失败，已降级为不落盘：%s" % self.logfile.degraded, "warn")
 
-        self._build_ui()
+    def _bootstrap(self):
         # 启动时只选中默认引擎、不滚动：让中栏停在引擎卡首屏
         self._select_nav("flashvsr", scroll=False)
         self._scan_wf_dir()             # v1.2.14：把 ComfyUI 里存的工作流并入下拉
@@ -320,21 +367,10 @@ class App(服务面板.服务面板, 部署卡.部署卡):
         self._build_service_card(center)
 
         # 行 1：滚动舞台（引擎卡；内容超出就滚动，不再撑大整排）
-        wrap = tk.Frame(center, bg=BG)
-        wrap.grid(row=1, column=0, sticky="nsew")
-        wrap.rowconfigure(0, weight=1)
-        wrap.columnconfigure(0, weight=1)
-        self.stage_cv = tk.Canvas(wrap, bg=BG, highlightthickness=0, bd=0)
-        self.stage_cv.grid(row=0, column=0, sticky="nsew")
-        self.stage = tk.Frame(self.stage_cv, bg=BG)
-        self._stage_win = self.stage_cv.create_window((0, 0), window=self.stage, anchor="nw")
-        self.stage.bind("<Configure>",
-                        lambda e: self.stage_cv.configure(scrollregion=self.stage_cv.bbox("all")))
-        self.stage_cv.bind("<Configure>",
-                           lambda e: self.stage_cv.itemconfigure(self._stage_win, width=e.width))
-        # 滚轮（进入舞台才接管，避免影响别处）
-        self.stage_cv.bind("<Enter>", lambda e: self.stage_cv.bind_all("<MouseWheel>", self._on_wheel))
-        self.stage_cv.bind("<Leave>", lambda e: self.stage_cv.unbind_all("<MouseWheel>"))
+        self.stage_frame = ScrollFrame(center, bg=BG, wheel="global")
+        self.stage_frame.grid(row=1, column=0, sticky="nsew")
+        self.stage_cv = self.stage_frame.canvas      # 兼容旧引用（滚动定位）
+        self.stage = self.stage_frame.body
 
         self._build_engine_area(self.stage)
 
@@ -377,82 +413,28 @@ class App(服务面板.服务面板, 部署卡.部署卡):
 
     # ---- 工作流的选 / 载 / 推 ----
     def _wf_names(self):
-        """下拉的选项（显示名）：内置方案 → 目录并入的 → 本次加载过的，别名覆盖原名。"""
-        names = [w["name"] for w in WORKFLOWS]
-        names += list(self._local_wfs)
-        names += [n for n in self._scanned if n not in self._local_wfs]
-        return [self._wf_alias.get(n, n) for n in names]
+        return self.workflow.names()
 
     def _on_wf_select(self, display):
         """下拉里选了某一项（传进来的是**显示名**）：内置方案 → 已加载图 → 目录扫描。"""
-        orig = {v: k for k, v in self._wf_alias.items()}.get(display, display)
-        wf = next((w for w in WORKFLOWS if w["name"] == orig), None)
-        if wf:
-            self._loaded_api = None
-            self._active_wf_id = wf["id"]
-            self._cur_wf_src = None
-            self.wf_nodes.configure(text="%d 节点" % len(wf["steps"]))
-            self.wf_detail.show(wf, None, nodes=len(wf["steps"]))
+        kind, wf, name, data, info = self.workflow.select(display)
+        if kind == "error":
+            self.log("[工作流] %s" % info, "err")
+            return
+        if kind == "none":
+            return
+        if kind == "builtin":
+            self.wf_nodes.configure(text="%d 节点" % info)
+            self.wf_detail.show(wf, None, nodes=info)
             tag = "lw" if wf["engine"] == "minimax" else "ok"
             self.log("[工作流] 已选择 %s" % wf["name"], tag)
             # 同步左导航高亮与引擎标签（工作流自带引擎），不滚动以免把刚展开的详情甩出视野
             self._select_nav(wf["engine"], scroll=False)
             return
-        data = self._local_wfs.get(orig)          # v1.2.11：加载过的 .json 也能在下拉里选回来
-        if data is None and orig in self._scanned:
-            data = self._scanned[orig]            # v1.2.14：目录并入的，选中才读（惰性）
-            if data is None:
-                data, err = rt.read_workflow(os.path.join(rt.workflows_dir(CONFIG), orig))
-                if err:
-                    self.log("[工作流] %s" % err, "err")
-                    return
-                self._scanned[orig] = data
-        if data is None:
-            return
-        self._use_local(orig, data, log=False)
-        n = rt.api_node_count(data)
-        self.log("[工作流] 已选择 %s（%d 节点）" % (display, n), "lw")
-        threading.Thread(target=self._preheat_api, args=(orig, data), daemon=True).start()
-
-    def _preheat_api(self, name, data):
-        """后台预热：把 UI 图提前转成 API 格式缓存起来，推送时就不用等。
-
-        服务没起就不吵 —— 真推送时 _ready_api 会给一句明确的报错。
-        """
-        if not rt.is_ui_graph(data) or name in self._wf_api:
-            return
-        defs = self._object_info(quiet=True)
-        if defs is None:
-            return
-        api, err = rt.ui_to_api(data, defs)
-        if err:
-            self.log("[工作流] %s 暂时推不了：%s" % (name, err), "warn")
-            return
-        self._wf_api[name] = api
-        self.log("[工作流] %s 已就绪（%d 节点，可直接推送）" % (self._wf_alias.get(name, name),
-                                                          len(api)), "ok")
-
-    def _object_info(self, quiet=False):
-        """取 /object_info 节点定义（一次会话缓存一份；转换 UI 图的依据）。"""
-        if self._objinfo is not None:
-            return self._objinfo
-        if not quiet:
-            self.log("[工作流] 正在取节点定义（/object_info，几秒钟）…", "dim")
-        self._objinfo = rt.http_json(CONFIG["comfy_url"] + "/object_info", timeout=30)
-        if self._objinfo is None:
-            self.log("[工作流] 拿不到节点定义 —— ComfyUI 没在运行，UI 图暂时转换不了", "warn")
-        return self._objinfo
-
-    def _use_local(self, name, data, log=True):
-        """把一份本地图设为当前方案（下拉选中 / 刚加载 都走这里）。"""
-        n = rt.api_node_count(data)
-        self._loaded_api = data
-        self._active_wf_id = None
-        self._cur_wf_src = name
-        self.wf_nodes.configure(text="%d 节点" % n)
-        self.wf_detail.show(None, name, nodes=n, alias=self._wf_alias.get(name))
-        if log:
-            self.log("[工作流] 已加载本地 %s（%d 节点）" % (name, n), "lw")
+        self.wf_nodes.configure(text="%d 节点" % info)
+        self.wf_detail.show(None, name, nodes=info, alias=self.workflow.alias_of(name))
+        self.log("[工作流] 已选择 %s（%d 节点）" % (display, info), "lw")
+        self.workflow.preheat(name, data)
 
     def _load_wf_json(self):
         # 默认落在部署脚本目录的图库（图本来就在那儿），目录不在时交给系统默认位置
@@ -461,93 +443,71 @@ class App(服务面板.服务面板, 部署卡.部署卡):
                                        filetypes=[("JSON", "*.json"), ("所有文件", "*.*")])
         if not p:
             return
-        data, err = rt.read_workflow(p)
+        name, data, n, err = self.workflow.load_path(p)
         if err:
             self.log("[工作流] %s" % err, "err")
             return
-        name = os.path.basename(p)
-        self._local_wfs[name] = data
         self.wf_dd.set_values(self._wf_names())   # 先进下拉，再选中（顺序反了会被 set_values 清掉）
-        self.wf_dd.set(self._wf_alias.get(name, name))
-        self._use_local(name, data)
-        threading.Thread(target=self._preheat_api, args=(name, data), daemon=True).start()
+        self.wf_dd.set(self.workflow.alias_of(name))
+        self.wf_nodes.configure(text="%d 节点" % n)
+        self.wf_detail.show(None, name, nodes=n, alias=self.workflow.alias_of(name))
+        self.log("[工作流] 已加载本地 %s（%d 节点）" % (name, n), "lw")
+        self.workflow.preheat(name, data)
 
     def _scan_wf_dir(self, quiet=False):
         """扫 ComfyUI 的工作流目录，把里面的 .json 全部并入下拉（v1.2.14）。"""
-        names, err = rt.scan_workflows(CONFIG)
+        _, fresh, err = self.workflow.scan()
         if err:
             if not quiet:
                 self.log("[工作流] %s" % err, "warn")
             return
-        self._scanned.update({n: None for n in names})
         self.wf_dd.set_values(self._wf_names())
-        fresh = sum(1 for n in names if n not in self._local_wfs)
         if not quiet and fresh:
             self.log("[工作流] 从 ComfyUI 工作流目录并入 %d 个工作流（下拉里直接可选）" % fresh,
                      "dim")
         self.wf_nodes.configure(text="未选择 · 内置 %d 套 · 已并入 %d 个"
-                                % (len(WORKFLOWS), len(self._scanned)))
+                                % (len(WORKFLOWS), len(self.workflow.scanned)))
 
     def _rescan_wf_dir(self):
         """「刷新」：重扫目录 + 清节点定义缓存（ComfyUI 重启后插件可能变了）。"""
-        self._objinfo = None
-        self._wf_api.clear()
+        self.workflow.clear_cache()
         self._scan_wf_dir()
         self.log("[工作流] 已重新扫描工作流目录", "dim")
 
     def _wf_alias_edit(self):
         """「备注」：给当前选中的本地工作流起个好记的名字（落盘到配置文件）。"""
-        name = self._cur_wf_src
+        name = self.workflow.cur_src
         if not name:
             return
         new = simpledialog.askstring(
             "工作流备注名", "给「%s」起个好记的名字（留空清除备注）：" % name,
-            initialvalue=self._wf_alias.get(name, ""), parent=self.root)
+            initialvalue=self.workflow.alias.get(name, ""), parent=self.root)
         if new is None:
             return                                  # 取消：什么都不动
         new = new.strip()
-        if new:
-            self._wf_alias[name] = new
-        else:
-            self._wf_alias.pop(name, None)
-        err = rt.save_config(_cfg_path, {"wf_alias": self._wf_alias})
+        err = self.workflow.set_alias(name, new)
         if err:
             self.log("[工作流] 备注没存成：%s" % err, "err")
             return
-        CONFIG["wf_alias"] = self._wf_alias
         self.wf_dd.set_values(self._wf_names())
-        if self._loaded_api is not None:
-            self.wf_dd.set(self._wf_alias.get(name, name))
-            self.wf_detail.show(None, name, nodes=rt.api_node_count(self._loaded_api),
-                                alias=self._wf_alias.get(name))
+        if self.workflow.loaded_api is not None:
+            self.wf_dd.set(self.workflow.alias_of(name))
+            self.wf_detail.show(None, name, nodes=rt.api_node_count(self.workflow.loaded_api),
+                                alias=self.workflow.alias_of(name))
         self.log("[工作流] 备注已保存：%s → %s" % (name, new or "（已清除）"), "ok")
 
     def _push_wf(self, to_queue):
-        """把当前方案推给 ComfyUI。
+        """把当前方案推给 ComfyUI（网络与文件读取全部在 WorkflowController 后台跑）。
 
         v1.2.11 起内置方案也能推：方案没带 API 图时，从部署脚本目录里读它绑定的那份图
         （见 运行时.pick_api），再把图里的素材换成界面上选的输入。
         """
-        wf = next((w for w in WORKFLOWS if w["id"] == self._active_wf_id), None)
+        # 先在主线程取完控件值，后台线程不再碰 Tk 变量
+        wf = self.workflow.active_wf()
         name = wf["name"] if wf else (self.wf_dd.value or "未选择")
-        if not self.comfy_alive():
-            self.log("[工作流] ComfyUI 未运行，先启动服务再%s" % ("入队" if to_queue else "推送"),
-                     "warn")
-            return
         video = self.in_var.get().strip() if getattr(self, "in_var", None) else ""
-        api, why = self._api_for(wf, video)
-        if api is None:
-            self.log("[工作流] 「%s」%s" % (name, why), "warn")
-            return
-        if why:
-            self.log("[工作流] %s" % why, "dim")
-        verb = "入队" if to_queue else "推送"
-        err = rt.http_post_json(CONFIG["comfy_url"] + "/prompt",
-                                {"prompt": api, "client_id": "video-launcher"})
-        if err is None:
-            self.log("[工作流] 已%s「%s」→ ComfyUI" % (verb, name), "lw" if to_queue else "ok")
-        else:
-            self.log("[工作流] %s失败：%s" % (verb, err), "err")
+        prompt = self._mm_prompt_text()
+        self.workflow.push(to_queue, wf, name, video, prompt)
 
     def _load_canvas(self):
         """「加载到画布」（v1.2.17）：经桥接扩展把所选工作流载入 ComfyUI 画布（不执行）。
@@ -555,22 +515,17 @@ class App(服务面板.服务面板, 部署卡.部署卡):
         本地/扫描进来的图直接用（须是 UI 格式，画布只认这个）；内置方案按映射找
         画布版 UI 原件（见 运行时.WF_UI_SOURCES）。
         """
-        wf = next((w for w in WORKFLOWS if w["id"] == self._active_wf_id), None)
+        wf = self.workflow.active_wf()
         name, data = None, None
         if wf is not None:
-            name = self._wf_alias.get(wf["name"], wf["name"])
+            name = self.workflow.alias_of(wf["name"])
         else:
-            disp = self.wf_dd.value or ""
-            name = {v: k for k, v in self._wf_alias.items()}.get(disp, disp)
-            data = self._local_wfs.get(name)
-            if data is None and name in self._scanned:
-                data = self._scanned[name]
-                if data is None:
-                    data, err = rt.read_workflow(os.path.join(rt.workflows_dir(CONFIG), name))
-                    if err:
-                        self.log("[工作流] %s" % err, "err")
-                        return
-                    self._scanned[name] = data
+            name = self.workflow.cur_src
+            if name:
+                data, err = self.workflow.data_for(name)
+                if err:
+                    self.log("[工作流] %s" % err, "err")
+                    return
         if name is None or (wf is None and data is None):
             self.log("[工作流] 先在上方下拉里选一套工作流，再加载到画布", "warn")
             return
@@ -578,73 +533,8 @@ class App(服务面板.服务面板, 部署卡.部署卡):
             self.log("[工作流] 「%s」是 API 格式，画布打不开（画布只认 UI 格式）；要执行请直接推送"
                      % name, "warn")
             return
-        ok, msg = rt.load_to_comfy(CONFIG, name, wf["id"] if wf else None, data)
+        ok, msg = self.workflow.load_canvas(name, wf, data)
         self.log("[工作流] %s" % msg, "ok" if ok else "warn")
-
-    def _ready_api(self, data):
-        """把当前选中的图备成可推送的 API 格式。
-
-        API 图原样深拷贝；UI 格式（ComfyUI 里存的都是）先转换 —— 转换要
-        /object_info 的节点定义，取回后缓存在 self._objinfo，转换结果缓存在
-        self._wf_api，同一条工作流只转一回。返回 (图 or None, 原因)。
-        """
-        if not rt.is_ui_graph(data):
-            return copy.deepcopy(data), ""
-        key = self._cur_wf_src
-        if key and key in self._wf_api:
-            return copy.deepcopy(self._wf_api[key]), ""
-        defs = self._object_info()
-        if defs is None:
-            return None, "拿不到节点定义（ComfyUI 没在运行？转换 UI 图需要它）"
-        api, err = rt.ui_to_api(data, defs)
-        if err:
-            return None, err
-        if key:
-            self._wf_api[key] = api
-        self.log("[工作流] UI 图已转成 API 格式（%d 节点）" % len(api), "dim")
-        return copy.deepcopy(api), ""
-
-    def _api_for(self, wf, video):
-        """备好这次要提交的图，返回 (图 or None, 说明 / 取不到的原因)。
-
-        两条来源，都先把图里的素材换成界面上选的输入（用户在本程序里选了输入，
-        意思就是要用它 —— 尤其本地图常常带着作者机器上的硬编码示例路径）：
-          * 用户「加载 .json」/ 目录并入的图优先（那是显式选择）；UI 格式的先转换；
-          * 否则用内置方案绑定的图，顺带按方案覆盖参数、按素材音轨挑有声/无音轨版。
-        """
-        if self._loaded_api is not None:
-            api, why = self._ready_api(self._loaded_api)
-            if api is None:
-                return None, why
-        else:
-            if wf is None:
-                return None, "还没选方案；先在下拉里选一套，或点「加载 .json」"
-            path, why = rt.pick_api(CONFIG, wf, video)
-            if not path:
-                return None, why
-            api, err = rt.load_api(path)
-            if err:
-                return None, err
-            k = rt.apply_patch(api, wf.get("patch"))
-            if k:
-                pairs = ["%s.%s=%s" % (cls, key, val)
-                         for cls, over in (wf.get("patch") or {}).items()
-                         for key, val in over.items()]
-                self.log("[工作流] 按方案覆盖 %d 处参数（%s）" % (k, "、".join(pairs)), "dim")
-        n = rt.apply_input(api, video)
-        n2, warn = rt.apply_input_image(api, video, CONFIG)   # v1.2.15：I2V 类方案取首帧
-        if warn:
-            # 图里要图却给不出图（没选素材 / ffmpeg 抽帧失败）：推过去必然 400，
-            # 所以这里直接拦下，而不是带个不存在的占位图名去硬推。
-            return None, warn
-        if video and not n and not n2:
-            self.log("[工作流] 图里没有可替换的载入节点，沿用图内原路径", "dim")
-        if wf is not None:
-            # v1.2.21：内置方案才覆盖提示词；「加载 .json」进来的图保留原作者的提示词
-            n3 = rt.apply_prompt(api, self._mm_prompt_text(), rt.MM_PROMPT_DEFAULT)
-            if n3:
-                self.log("[工作流] 提示词已按 MiniMax 官方 I2VA 结构写入", "dim")
-        return api, why
 
     # ---- 引擎区（单卡，切换交给左导航）----
     def _build_engine_area(self, parent):
@@ -670,75 +560,26 @@ class App(服务面板.服务面板, 部署卡.部署卡):
             c.destroy()
         b = card.body
 
-        head = tk.Frame(b, bg=CARD)
-        head.pack(fill="x", pady=(0, S(10)))
-        swatch_text(head, 32, meta["color"], meta["avatar"], outer=CARD, radius=S(9),
-                    font=f(13, True)).pack(side="left")
-        titles = {"flashvsr": "FlashVSR 放大", "seedvr2": "SeedVR2 放大",
-                  "minimax": "MiniMax H3 生成"}
-        tags = {"flashvsr": "2x / 3x / 4x", "seedvr2": "短边自适应", "minimax": "网页工作流"}
-        tk.Label(head, text=titles[key], bg=CARD, fg=TXT, font=f(11, True)).pack(
-            side="left", padx=(S(10), 0))
-        tk.Label(head, text=tags[key], bg=CARD2, fg=meta["color"], font=f(8, True),
-                 padx=S(8), pady=S(2)).pack(side="right")
-        tk.Frame(b, height=1, bg=BORDER).pack(fill="x", pady=(0, S(12)))
+        engine_forms.build_header(b, meta, engine_forms.TITLES[key], engine_forms.TAGS[key])
 
         if key == "flashvsr":
-            self._fields_input(b)
-            self._field_label(b, "模式")
-            self.fv_mode = Dropdown(b, ["通用 · 动画", "长视频", "完整质量"], outer=CARD,
-                                    font=f(10), height=S(34))
-            self.fv_mode.pack(fill="x", pady=(0, S(12)))
-            self.fv_mode.set("通用 · 动画")
-            self._field_label(b, "放大倍数")
-            self.fv_scale = ChipRow(b, ["2x", "3x", "4x"], outer=CARD, default="2x",
-                                    on_fill=meta["color"])
-            self.fv_scale.pack(fill="x", pady=(0, S(12)))
-            self._field_label(b, "编码格式")
-            self.fv_fmt = Dropdown(b, ["video/h264-mp4", "video/h265-mp4",
-                                       "video/nvenc_h264-mp4", "video/nvenc_hevc-mp4"],
-                                   outer=CARD, font=f(10), height=S(34))
-            self.fv_fmt.pack(fill="x", pady=(0, S(12)))
-            self.fv_fmt.set("video/h264-mp4")
-            self.fv_auto = CheckBox(b, "服务没跑就自动拉起", on=True,
-                                    outer=CARD, color=meta["color"])
-            self.fv_auto.pack(fill="x", pady=(S(6), S(12)))
-            self._run_btn = self._run_button(b, "运行放大", self.run_flashvsr, meta["color"])
-            self._goto_wf(b)
+            form = engine_forms.build_flashvsr(b, meta, self)
+            self.fv_mode, self.fv_scale = form["mode"], form["scale"]
+            self.fv_fmt, self.fv_auto = form["fmt"], form["auto"]
+            self._run_btn = form["run"]
         elif key == "seedvr2":
-            self._fields_input(b)
-            self._field_label(b, "档位（显存档）")
-            self.sv_prof = Dropdown(b, ["标准 · 12g", "平衡 · 16g", "极致 · 24g"], outer=CARD,
-                                    font=f(10), height=S(34))
-            self.sv_prof.pack(fill="x", pady=(0, S(12)))
-            self.sv_prof.set("平衡 · 16g")
-            self._field_label(b, "目标短边")
-            self.sv_res = ChipRow(b, ["720", "1080"], outer=CARD, default="1080",
-                                  on_fill=meta["color"])
-            self.sv_res.pack(fill="x", pady=(0, S(12)))
-            self.sv_over = CheckBox(b, "覆盖已有输出", on=False,
-                                   outer=CARD, color=meta["color"])
-            self.sv_over.pack(fill="x", pady=(S(6), S(12)))
-            self._run_btn = self._run_button(b, "运行放大", self.run_seedvr2, meta["color"])
-            self._goto_wf(b)
+            form = engine_forms.build_seedvr2(b, meta, self)
+            self.sv_prof, self.sv_res = form["prof"], form["res"]
+            self.sv_over = form["over"]
+            self._run_btn = form["run"]
         else:
-            tk.Label(b, text="提示词按 MiniMax 官方 I2VA 结构写入（首行对齐句自动补），你只写「画面怎么动」。\n"
-                             "图生视频的输入取素材首帧（视频或图片都行）；帧数 / 步数仍在网页里调。",
-                     bg=CARD, fg=TXT2, font=f(9), anchor="w", justify="left",
-                     wraplength=S(600)).pack(fill="x", pady=(0, S(10)))
-            self._field_label(b, "提示词（英文 · 只写动作与运镜，别重复画面里已有的东西）")
-            self.mm_prompt = tk.Text(b, height=4, bg=CARD2, fg=TXT, font=f(9),
-                                     insertbackground=TXT, relief="flat", wrap="word",
-                                     highlightthickness=1, highlightbackground=BORDER,
-                                     highlightcolor=meta["color"], padx=S(7), pady=S(6))
-            self.mm_prompt.pack(fill="x", pady=(0, S(8)))
-            self.mm_prompt.insert("1.0", getattr(self, "_mm_prompt_cache", "")
-                                  or rt.MM_PROMPT_DEFAULT)
-            RButton(b, text="恢复默认提示词", command=self._reset_mm_prompt,
-                    fill=CARD2, fg=TXT, outer=CARD, font=f(9), pady=6).pack(fill="x",
-                                                                            pady=(0, S(10)))
-            self._run_btn = self._run_button(b, "打开 ComfyUI 网页", self.open_web, meta["color"])
-            self._goto_wf(b)
+            form = engine_forms.build_minimax(
+                b, meta, self,
+                prompt_cache=getattr(self, "_mm_prompt_cache", ""),
+                default_prompt=rt.MM_PROMPT_DEFAULT,
+                on_open_web=self.service.open_web)
+            self.mm_prompt = form["prompt"]
+            self._run_btn = form["run"]
         self._schedule_top_sync()      # 引擎卡换了 → 上排高度需求跟着变
 
     def _mm_prompt_text(self):
@@ -758,12 +599,12 @@ class App(服务面板.服务面板, 部署卡.部署卡):
         w.delete("1.0", "end")
         w.insert("1.0", rt.MM_PROMPT_DEFAULT)
 
-    def _field_label(self, parent, text):
+    def field_label(self, parent, text):
         tk.Label(parent, text=text, bg=parent["bg"], fg=TXT2, font=f(8), anchor="w").pack(
             fill="x", pady=(0, S(5)))
 
-    def _fields_input(self, parent):
-        self._field_label(parent, "输入（视频 / 图片 / 整个文件夹）")
+    def fields_input(self, parent):
+        self.field_label(parent, "输入（视频 / 图片 / 整个文件夹）")
         row = tk.Frame(parent, bg=CARD)
         row.pack(fill="x", pady=(0, S(12)))
         self.in_var = tk.StringVar()
@@ -776,13 +617,13 @@ class App(服务面板.服务面板, 部署卡.部署卡):
         RButton(row, text="选文件夹", command=lambda: self._pick(self.in_var, False),
                 fill=CARD2, fg=TXT, outer=CARD, font=f(9), pady=6).pack(side="left", padx=(S(8), 0))
 
-    def _run_button(self, parent, text, command, color):
+    def run_button(self, parent, text, command, color):
         btn = RButton(parent, text=text, command=command, fill=color, fg=DARKTX,
                       border=None, outer=CARD, font=f(10, True), stretch=True, pady=9)
         btn.pack(fill="x", pady=(S(4), 0))
         return btn
 
-    def _goto_wf(self, parent):
+    def goto_wf(self, parent):
         link = tk.Label(parent, text="工作流选择在右栏 ↑", bg=CARD, fg=TXT2, font=f(9),
                         cursor="hand2")
         link.pack(pady=(S(9), 0))
@@ -841,7 +682,7 @@ class App(服务面板.服务面板, 部署卡.部署卡):
     # ---- 启动后台自检：下载代理 + torch/CUDA（v1.4.0）----
     def probe_env_async(self):
         """启动后异步跑环境自检，结果只写日志，不拖慢首屏。"""
-        threading.Thread(target=self._run_env_probe, daemon=True).start()
+        self.jobs.submit("env_probe", self._run_env_probe)
 
     def _run_env_probe(self):
         self.log("[自检] 下载代理 %s" % dw.proxy_hint(), "dim")
@@ -888,18 +729,18 @@ class App(服务面板.服务面板, 部署卡.部署卡):
         # 四个按钮一行等大：内容不变 → 卡片高度恒定，不参与上排实测
         row = tk.Frame(b, bg=CARD)
         row.pack(fill="x")
-        self.btn_primary = RButton(row, text="启动服务", command=self._primary_service,
+        self.btn_primary = RButton(row, text="启动服务", command=self.service.primary_service,
                                    fill=CARD2, fg=TXT, outer=CARD, font=f(9), pady=6,
                                    minwidth=112, stretch=True)
         self.btn_primary.pack(side="left", fill="x", expand=True)
-        RButton(row, text="打开网页", command=self.open_web, fill=CARD2, fg=TXT,
+        RButton(row, text="打开网页", command=self.service.open_web, fill=CARD2, fg=TXT,
                 outer=CARD, font=f(9), pady=6, minwidth=112, stretch=True).pack(
                     side="left", fill="x", expand=True, padx=(S(8), 0))
-        self.btn_stop = RButton(row, text="停止服务", command=self.svc_stop, fill=CARD2,
+        self.btn_stop = RButton(row, text="停止服务", command=self.service.stop, fill=CARD2,
                                 fg=TXT, outer=CARD, font=f(9), pady=6, state="disabled",
                                 minwidth=112, stretch=True)
         self.btn_stop.pack(side="left", fill="x", expand=True, padx=(S(8), 0))
-        self.btn_queue = RButton(row, text="停止队列任务", command=self.svc_stop_queue,
+        self.btn_queue = RButton(row, text="停止队列任务", command=self.service.stop_queue,
                                  fill=CARD2, fg=TXT, outer=CARD, font=f(9), pady=6,
                                  state="disabled", minwidth=112, stretch=True)
         self.btn_queue.pack(side="left", fill="x", expand=True, padx=(S(8), 0))
@@ -935,16 +776,12 @@ class App(服务面板.服务面板, 部署卡.部署卡):
         tk.Frame(b, height=1, bg=BORDER).pack(fill="x")
 
         # height=4 只是"请求高度"下限（让下排高度稳定在 minsize 附近），实际随容器拉伸
-        self.logtxt = tk.Text(b, bg=CARD, fg=TXT2, bd=0, highlightthickness=0, height=4,
-                              wrap="word", font=mono(9), state="disabled", padx=0, pady=S(8),
-                              selectbackground=CARD2, insertwidth=0, spacing1=1, spacing3=2)
+        # LogView 内部沿用原 Text 的尺寸/配色，日志后处理（裁剪/落盘/着色）也收口在里面
+        self.logtxt = LogView(
+            b, logq=self.logq, sink=self.logfile, strip=strip_ansi,
+            tag_for=rt.tag_for, on_line=self._maybe_progress,
+        )
         self.logtxt.pack(fill="both", expand=True)
-        self.logtxt.tag_configure("ok", foreground=GREEN)
-        self.logtxt.tag_configure("lw", foreground=TEAL)
-        self.logtxt.tag_configure("warn", foreground=AMBER)
-        self.logtxt.tag_configure("err", foreground=RED)
-        self.logtxt.tag_configure("hi", foreground=TXT)
-        self.logtxt.tag_configure("dim", foreground=MUTED)
 
         tk.Frame(b, height=1, bg=BORDER).pack(fill="x")
         foot = tk.Frame(b, bg=CARD)
@@ -979,9 +816,6 @@ class App(服务面板.服务面板, 部署卡.部署卡):
         y = widget.winfo_y()
         self.stage_cv.yview_moveto(max(0.0, (y - S(12)) / total))
 
-    def _on_wheel(self, e):
-        self.stage_cv.yview_scroll(int(-e.delta / 120), "units")
-
     # ================================================================ 小工具
     def _pick(self, var, is_file=True):
         if is_file:
@@ -1006,13 +840,7 @@ class App(服务面板.服务面板, 部署卡.部署卡):
         self.logq.put((msg.rstrip("\n"), tag))
 
     def clear_log(self):
-        self.logtxt.configure(state="normal")
-        self.logtxt.delete("1.0", "end")
-        self.logtxt.configure(state="disabled")
-        self._log_lines = 0
-
-    def _tag_for(self, line):
-        return rt.tag_for(line)
+        self.logtxt.clear()
 
     def _drain_log(self):
         """主线程心跳：排空日志队列 + 后台回调队列，然后重排程自己。
@@ -1022,7 +850,7 @@ class App(服务面板.服务面板, 部署卡.部署卡):
         「日志刷新停摆」就是这一类静默故障，当时是靠运行期冒烟才抓到的）。
         """
         try:
-            dirty = self._drain_lines()
+            dirty = self.logtxt.drain()
             while True:
                 try:
                     self.uiqueue.get_nowait()()
@@ -1031,31 +859,10 @@ class App(服务面板.服务面板, 部署卡.部署卡):
                 except Exception:                  # 单个回调坏掉不该拖垮整个心跳
                     _write_crash("后台回调", *sys.exc_info())
             if dirty:
-                self.logtxt.see("end")
+                self.logtxt.see_end()
         finally:
             if not self._closing:
                 self.root.after(150, self._drain_log)
-
-    def _drain_lines(self):
-        dirty = False
-        while True:
-            try:
-                line, tag = self.logq.get_nowait()
-            except queue.Empty:
-                return dirty
-            line = strip_ansi(line)       # ComfyUI 新版会注入 ANSI 颜色码，Tk 不认 → 会显示成方块
-            self.logfile.write(line)      # 落盘旁路（v1.2.8）：与界面同一行，故文件与界面逐行一致
-            self.logtxt.configure(state="normal")
-            self.logtxt.insert("end", line + "\n", tag or self._tag_for(line) or ())
-            # 超出上限则裁剪最旧的行，避免 SeedVR2 等 20+ 分钟任务日志无限堆积拖慢 UI
-            # 注意：Text.count() 返回 tuple，不能 int()；故用自维护计数器
-            self._log_lines += 1
-            if self._log_lines > MAX_LOG_LINES:
-                self.logtxt.delete("1.0", "2.0")
-                self._log_lines -= 1
-            self.logtxt.configure(state="disabled")
-            dirty = True
-            self._maybe_progress(line)
 
     def _maybe_progress(self, line):
         """解析日志行里的进度并更新进度条（解析规则见 运行时.progress_pct）。"""
@@ -1095,8 +902,8 @@ class App(服务面板.服务面板, 部署卡.部署卡):
                 "-Format", self.fv_fmt.value or "video/h264-mp4"]
         if self.fv_auto.get():
             args.append("-AutoStart")
-        self._run_ps("FlashVSR 放大（%s / %sx）" % (self.fv_mode.value, scale),
-                     engine_ps("02-FlashVSR"), args)
+        self.tasks.run_ps("FlashVSR 放大（%s / %sx）" % (self.fv_mode.value, scale),
+                          engine_ps("02-FlashVSR"), args)
 
     def run_seedvr2(self):
         p = self._get_input("SeedVR2")
@@ -1107,37 +914,25 @@ class App(服务面板.服务面板, 部署卡.部署卡):
         args = ["-InputPath", p, "-Profile", prof, "-Resolution", self.sv_res.value or "1080"]
         if self.sv_over.get():
             args.append("-Overwrite")
-        self._run_ps("SeedVR2 放大（%s 档 / 短边 %s）" % (prof, self.sv_res.value),
-                     engine_ps("03-SeedVR2"), args)
+        self.tasks.run_ps("SeedVR2 放大（%s 档 / 短边 %s）" % (prof, self.sv_res.value),
+                          engine_ps("03-SeedVR2"), args)
 
     # ================================================================ 后台探测
     def _probe_loop(self):
         if self._closing:
             return
-        threading.Thread(target=self._probe_once, daemon=True).start()
+        # JobRunner 同名防重入：上一轮没结束（http 3s + nvidia-smi 8s 可能超过 5s）就跳过，
+        # 不会像旧实现那样越堆越多线程。
+        self.jobs.submit(
+            "probe",
+            self.service.probe_once,
+            on_done=self._apply_probe,
+            on_error=lambda e, tb: self.log("[服务] 探测异常：%r" % e, "err"),
+        )
         self.root.after(5000, self._probe_loop)
 
-    def _probe_once(self):
-        """后台线程：只采集状态，交回主线程刷新（不直接碰控件）。"""
-        st = {"alive": False, "version": "?", "gpu": "",
-              "own": self.svc_proc is not None and self.svc_proc.poll() is None,
-              "starting": self._svc_starting}
-        d = rt.http_json(CONFIG["comfy_url"] + "/system_stats")
-        if d is None:
-            st["gpu"] = self._gpu_by_nvidia_smi()
-        else:
-            st["alive"] = True
-            dev = (d.get("devices") or [{}])[0]
-            used = (dev.get("vram_total", 0) - dev.get("vram_free", 0)) / 2 ** 30
-            tot = dev.get("vram_total", 0) / 2 ** 30
-            st["version"] = d.get("system", {}).get("comfyui_version", "?")
-            st["gpu"] = "显存 %.1f/%.1fG" % (used, tot)
-        self._probe_state = st
-        self.uiqueue.put(self._apply_probe)      # 交主线程刷新，别在此线程碰控件
-
-    def _apply_probe(self):
-        st = self._probe_state
-        alive, starting, own = st["alive"], st["starting"], st["own"]
+    def _apply_probe(self, st):
+        alive, starting, own = st.alive, st.starting, st.own
         # 圆点
         color = GREEN if alive else (AMBER if starting else MUTED)
         self.svc_dot.itemconfigure(self._dot_id, fill=color)
@@ -1149,8 +944,8 @@ class App(服务面板.服务面板, 部署卡.部署卡):
         else:
             self.svc_pill.configure(text="未运行", bg=CARD2, fg=MUTED)
         self.stat_lab.configure(
-            text=("v%s · %s" % (st["version"], st["gpu"])) if alive and st["gpu"]
-            else (st["gpu"] if st["gpu"] else ""))
+            text=("v%s · %s" % (st.version, st.gpu)) if alive and st.gpu
+            else (st.gpu if st.gpu else ""))
         # 主按钮
         if starting:
             self.btn_primary.set_text("启动中…")
@@ -1166,38 +961,35 @@ class App(服务面板.服务面板, 部署卡.部署卡):
         self.btn_stop.set_state("normal" if (own or alive) else "disabled")
         # 停止队列：只要服务活着就能清（外部启动的 ComfyUI 一样能中断/清队列，
         # 不像"停止服务"那样必须是自己拉起的进程）
-        self.btn_queue.set_state("normal" if self._probe_state["alive"] else "disabled")
-
-    def _gpu_by_nvidia_smi(self):
-        """读显存（解析在 运行时.gpu_by_nvidia_smi）。
-
-        本机没有 nvidia-smi 就记住，别每 5 秒白起一个进程 —— 反复 spawn 子进程
-        既浪费，也是杀软启发式扫描喜欢盯的行为。
-        """
-        if not self._nvsmi_ok:
-            return ""
-        text, ok = rt.gpu_by_nvidia_smi()
-        self._nvsmi_ok = ok
-        return text
+        self.btn_queue.set_state("normal" if st.alive else "disabled")
 
     # ================================================================ 退出
     def on_close(self):
         self._closing = True
-        if self._task_busy():
+        if self.tasks.busy:
             if not messagebox.askyesno("任务还在跑",
-                                       "任务「%s」还没结束，确定退出吗？\n（退出会中断任务）" % self.task_name):
+                                       "任务「%s」还没结束，确定退出吗？\n（退出会中断任务）" % self.tasks.name):
                 self._closing = False
                 return
-            try:
-                self.task_proc.terminate()
-            except Exception:
-                pass      # 正在退出：进程可能已经自己结束了。此时弹窗/写日志都没意义，静默是正确选择
-        if self.svc_proc and self.svc_proc.poll() is None:
+            self.tasks.terminate()
+        if self.service.own:
             if messagebox.askyesno("关闭服务", "要一并关闭 ComfyUI 服务吗？"):
+                self.service.terminate_own()
+        dp = self.deploy.proc
+        deploy_busy = (dp is not None and dp.poll() is None) or self.deploy.running
+        if deploy_busy:
+            if not messagebox.askyesno("部署还在跑",
+                                       "安装/下载还没结束，退出会中断它。确定退出吗？"):
+                self._closing = False
+                return
+            # 只 terminate PowerShell 不够：它还会拉起 python/pip 子进程。
+            # 用 taskkill /T 连整棵进程树一起收掉。
+            if dp is not None and dp.poll() is None:
                 try:
-                    self.svc_proc.terminate()
+                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(dp.pid)],
+                                   creationflags=rt.NO_WINDOW, timeout=10)
                 except Exception:
-                    pass  # 同上：退出路径上不作补救，避免"退出时报错"比问题本身更烦人
+                    pass
         self.logfile.close()          # 落盘旁路：退出前 flush，别把最后几行留在缓冲里
         self.root.destroy()
 

@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "verified_at": "2026-12-04",
+  "comfyui": {
+    "commit": "1568e6cfd04586a4b3c4e1817ea7dde09b1bf9e7",
+    "describe": "v0.37.0-25-g1568e6cf"
+  },
+  "nodes": {
+    "ComfyUI-VideoHelperSuite": {
+      "repo": "https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite.git",
+      "commit": "4d907bee61e92c2e65af3bd6383a4e4d356126d1",
+      "describe": "4d907be"
+    },
+    "ComfyUI-FlashVSR_Ultra_Fast": {
+      "repo": "https://github.com/lihaoyun6/ComfyUI-FlashVSR_Ultra_Fast.git",
+      "commit": "4820b3f02347bddcbbb9a5a85ab7638fe976366e",
+      "describe": "4820b3f"
+    },
+    "seedvr2_videoupscaler": {
+      "repo": "https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler.git",
+      "commit": "4490bd1f482e026674543386bb2a4d176da245b9",
+      "describe": "v2.5.23-2-g4490bd1"
+    },
+    "ComfyUI-Manager": {
+      "repo": "https://github.com/ltdrdata/ComfyUI-Manager.git",
+      "commit": "9c354fb2d3a0688c22b4217de0c93f27ab1ce9ad",
+      "describe": "3.42-58-g9c354fb2"
+    }
+  },
+  "hf": {
+    "JunhaoZhuang/FlashVSR-v1.1": "2aa7e1f3ab50e743537d1eca243fb0bff442b336",
+    "JunhaoZhuang/FlashVSR": "e66dcfc0e155367370871f6e59fd0805b16093e1",
+    "numz/SeedVR2_comfyUI": "09ced71023636e9bc8cdf9cdecfb2625d1e691e8",
+    "AInVFX/SeedVR2_comfyUI": "d815ba1097e3bb6afb121f961545782ae0bbdaa8"
+  }
+}

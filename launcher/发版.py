@@ -17,6 +17,7 @@
     python 发版.py ... --skip-build                               # 复用 dist 里已有的 exe
 """
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -145,6 +146,32 @@ def run_tests(args):
         print("[2/6] 用例：跳过（--skip-tests）")
         return
     print("[2/6] 用例（发版前必过）")
+    # 文字规范也当前置门禁：中文 .ps1 掉 BOM、index 混进 CRLF 这类问题，
+    # 在发出去的包里才暴露就晚了。
+    checker = os.path.join(DEPLOY_ROOT, "tools", "check_text.py")
+    if os.path.exists(checker):
+        r = subprocess.run([sys.executable, checker], cwd=DEPLOY_ROOT,
+                           capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=120)
+        tail = [ln for ln in (r.stdout or "").strip().splitlines() if ln.strip()][-2:]
+        print("  %-8s %s" % ("文字规范", " / ".join(tail) or "(无输出)"))
+        if r.returncode != 0:
+            raise SystemExit("文字规范检查失败，中止发版：\n%s" % (r.stdout or r.stderr)[-800:])
+
+    ps_checker = os.path.join(DEPLOY_ROOT, "tools", "check_ps.ps1")
+    if os.path.exists(ps_checker):
+        try:
+            r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                                "-File", ps_checker], cwd=DEPLOY_ROOT,
+                               capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=120)
+        except FileNotFoundError:
+            print("  %-8s 跳过（找不到 powershell）" % "PS 语法")
+        else:
+            tail = [ln for ln in (r.stdout or "").strip().splitlines() if ln.strip()][-1:]
+            print("  %-8s %s" % ("PS 语法", " / ".join(tail) or "(无输出)"))
+            if r.returncode != 0:
+                raise SystemExit("PowerShell 语法检查失败，中止发版：\n%s" % (r.stdout or r.stderr)[-800:])
     for name, cwd, start in SUITES:
         r = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", start],
                            cwd=cwd, capture_output=True, text=True,
@@ -202,11 +229,39 @@ def make_zip(args, exe):
 
 # ---------------------------------------------------------------- 4/5. GitHub
 def _opener():
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
+    # 必须保留证书校验：这里带着 GH_TOKEN 走 GitHub API / 上传资产，
+    # CERT_NONE 等于把 token 和产物暴露给任何中间人。代理软件要做 TLS 拦截，
+    # 应该给系统装根证书，而不是在发版脚本里关校验。
     return urllib.request.build_opener(urllib.request.ProxyHandler({}),
-                                       urllib.request.HTTPSHandler(context=ctx))
+                                       urllib.request.HTTPSHandler(
+                                           context=ssl.create_default_context()))
+
+
+def sha256_file(path):
+    """整文件 sha256（4 MB 分块，几十 MB 的 exe/zip 几秒内完成）。"""
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(4 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def write_sha256sums(directory, paths):
+    """写 GNU 风格 SHA256SUMS（`<hash>  <文件名>`），返回文件路径。"""
+    out = os.path.join(directory, "SHA256SUMS")
+    with io.open(out, "w", encoding="utf-8", newline="\n") as fh:
+        for p in paths:
+            fh.write("%s  %s\n" % (sha256_file(p), os.path.basename(p)))
+    return out
+
+
+def remote_sha256(url):
+    """重新下载已上传的资产并算哈希，用于上传后回验。"""
+    h = hashlib.sha256()
+    with _opener().open(url, timeout=180) as r:
+        for chunk in iter(lambda: r.read(4 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def api(method, path, body=None, raw=None, host="api.github.com", tries=4):
@@ -243,7 +298,7 @@ def publish(args, exe, exe_size, zip_path, head):
 
     print("[5/6] 建 tag 与 Release（%s）" % repo)
     if args.dry_run:
-        print("  [dry-run] 将建 tag %s @ %s，Release 资产：%s / %s"
+        print("  [dry-run] 将建 tag %s @ %s，Release 资产：%s / %s / SHA256SUMS"
               % (args.version, head[:12], exe_asset, zip_asset))
         return
     # ① 先建 tag ref：直接给 /releases 传 target_commitish 短 SHA 会 422，且 tag 必须 40 位
@@ -266,14 +321,29 @@ def publish(args, exe, exe_size, zip_path, head):
     print("  Release: %s" % rel["html_url"])
 
     print("[6/6] 上传资产")
-    for path, name in ((exe, exe_asset), (zip_path, zip_asset)):
+    # 附一份 SHA256SUMS：下载端（以及用户手工核对）不必再信任"大小一样"。
+    sums_path = write_sha256sums(DIST, (exe, zip_path))
+    for path, name in ((exe, exe_asset), (zip_path, zip_asset), (sums_path, "SHA256SUMS")):
         size = os.path.getsize(path)
-        print("  %s（%.2f MB）…" % (name, size / 1e6))
+        local_hash = sha256_file(path)
+        print("  %s（%.2f MB，sha256 %s…）…" % (name, size / 1e6, local_hash[:12]))
+        with open(path, "rb") as f:
+            payload = f.read()
         asset = api("POST", "/repos/%s/releases/%s/assets?name=%s" % (repo, rel["id"], name),
-                    raw=open(path, "rb").read(), host="uploads.github.com")
+                    raw=payload, host="uploads.github.com")
         if asset.get("size") != size:
             raise SystemExit("上传大小不符：%s vs %s" % (asset.get("size"), size))
-        print("    → %s" % asset["browser_download_url"])
+        # 上传后必须回验内容，不能只看大小：大小对、内容坏的包一样会发生。
+        # GitHub 新版 API 会回 digest，直接比对；没有就重新下载资产算一遍。
+        digest = str(asset.get("digest") or "")
+        if digest.startswith("sha256:"):
+            got = digest.split(":", 1)[1].lower()
+            how = "digest"
+        else:
+            got, how = remote_sha256(asset["browser_download_url"]), "回下载"
+        if got != local_hash:
+            raise SystemExit("上传后校验失败（%s）：%s ≠ %s" % (how, got, local_hash))
+        print("    → %s（%s 校验通过）" % (asset["browser_download_url"], how))
     print("\n完成：%s" % rel["html_url"])
 
 

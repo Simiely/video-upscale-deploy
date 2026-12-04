@@ -70,23 +70,26 @@
 | `log_to_file` | 未设置（= 关闭） | 置 `true` 后把日志区内容同时写入 `log_dir` |
 
 
-## 源码结构（v1.6.0 起 9 个运行时模块 + 开发侧工具）
+## 源码结构（v1.7.0 起：controllers + ui/ + 运行时/ 三个包）
 
 | 文件 | 说明 |
 |---|---|
-| `视频方案启动器.py` | 配置 + 业务逻辑 + 界面装配（PyInstaller 入口；版本号常量 `APP_VER` 在这里） |
-| `服务面板.py` | **App 的服务 mixin**（v1.2.14 拆出）：服务启停 / 重启 / 队列清理 / 批量任务等 15 个方法；与主程序共享同一个 `CONFIG` 字典 |
-| `ui_kit.py` | 深色自绘控件库 + 设计令牌（含 `SettingsList` 设置项列表、`ask_text` 模态输入弹窗、`WorkflowDetail` 工作流详情）（**不 import 业务代码**） |
-| `运行时.py` | 与界面无关的运行时支撑：子进程"不弹黑窗"标记 / 崩溃落盘 / 绕代理 HTTP / **日志行解析与清洗**（ANSI 剥离、进度、级别、着色分类）/ **日志落盘**（`LogFile`、`NoopLog`）/ **启动自检**（`probe_path`、`startup_lines`）/ **设置项读写与打开**（`config_items`、`save_config`、`open_path`）/ **工作流 API 图取用与 UI→API 转换**（`pick_api`、`load_api`、`read_workflow`、`apply_input`、`apply_patch`、`ui_to_api`）/ **工作流目录扫描**（`scan_workflows`）/ **部署探测与下载**（`deploy_inventory`、`path_size`、`restore_workflows`、`hf_pull`）/ 内置工作流清单（**不 import 业务代码，也不 import tkinter**） |
-| `部署清单.py` | **v1.2.23 新增**：部署清单纯数据（`GROUPS` 5 组 + `DEPLOY_ITEMS` 16 项：判定文件 / 期望大小 / 安装脚本 / HF 仓库 / sha256），UI 不自己写死分类 |
+| `视频方案启动器.py` | 配置 + 界面装配（PyInstaller 入口；版本号常量 `APP_VER` 在这里；业务在 `controllers/`） |
+| `controllers/` | **v1.7.0 拆出**：后台控制器 `jobs`（任务去重）/ `service`（服务启停）/ `deploy`（部署）/ `tasks`（批量任务）/ `workflow`（工作流推送） |
+| `state.py` | **v1.7.0 新增**：共享运行状态与纯函数（`ServiceState` / `parse_probe`），不 import tkinter |
+| `ui/` | **v1.7.0 拆包**：`base` / `containers` / `controls` / `data` / `dialogs` / `engine_forms` / `theme` / `widgets/`（深色自绘控件、设计令牌、日志与滚动容器） |
+| `ui_kit.py` | **兼容门面**：只从 `ui/` 再导出旧名字，旧调用点不用改（**不 import 业务代码**） |
+| `运行时/` | **v1.7.0 拆包**：`基础` / `日志` / `配置` / `环境` / `进程` / `工作流`；`__init__.py` 再导出全部旧名字（**不 import 业务代码，也不 import tkinter**） |
+| `部署清单.py` | **v1.2.23 新增**：部署清单纯数据（`GROUPS` 4 组 + `DEPLOY_ITEMS` 15 项：判定文件 / 期望大小 / 安装脚本 / HF 仓库 / sha256），UI 不自己写死分类 |
 | `部署下载.py` | **v1.5.0 切出**：联网与部署 —— 清单探测、ModelScope 优先 + 8 段并行 + sha256、GitHub 镜像回退、ffmpeg 内置安装、磁盘预检；**代理按源分治**（ModelScope 直连，hf-mirror / GitHub 走代理） |
-| `部署卡.py` | **v1.5.0 切出**：App 的「缺失与部署」mixin（卡片 / 明细弹窗 / 一键装 / 恢复 / 项内进度），接法同 `服务面板.py` |
+| `部署卡.py` | **v1.5.0 切出**：App 的「缺失与部署」mixin（卡片 / 明细弹窗 / 一键装 / 恢复 / 项内进度），由 `DeployController` 驱动 |
 | `提示词.py` | **v1.2.21 新增**：MiniMax H3 提示词装配（按官方 I2VA 结构补对齐句 + `integrated_multimodal_description` / `overall_soundscape` / `non_diegetic_music` 三字段） |
+| `assets/` | **v1.7.0 新增**：应用图标（`launcher-icon.svg` / `launcher.png` / `launcher.ico`，16–256 七档） |
 | `verify_deploy.py` | 部署清单自检：逻辑断言（假环境）+ `--real` 真机盘点 + `--remote` 远端对账，**不参与打包** |
-| `tests/` | **v1.6.0**：46 个纯函数用例（unittest，不依赖 tkinter）；`tests/manual/` 是两个必须真开窗口的冒烟脚本（界面 + exe） |
+| `tests/` | **v1.6.0 起**：纯函数 / 控制器 / 分层用例（unittest，不依赖 tkinter）；`tests/manual/` 是真开窗口的冒烟与控件画廊 |
 | `发版.py` | **v1.6.0**：打包 + 整包 zip + 建 tag + 建 Release + 传资产（`--dry-run` 可干跑） |
 
-> 按 `AGENTS.md`「按阈值拆分」：单文件逻辑行超过 pylint 默认上限（1000）时才拆。`ui_kit.py` 是 v1.2.0 抽的，`运行时.py` 是 v1.2.5 抽的，v1.2.6 把日志行解析也归了进去（当时主文件到 1001，拆完回到 986）；v1.2.8 的落盘、v1.2.9 的启动自检同样放 `运行时.py`；v1.2.10 又拆了一次（`WORKFLOWS` / 子进程环境 / 显存探测 / 打开目录 / 输入校验下沉到 `运行时.py`，设置区整块交给 `ui_kit.SettingsList`）；**v1.2.11 把工作流详情整块（~70 行）搬成 `ui_kit.WorkflowDetail`**；v1.2.12 下拉弹出化后主文件 953 / 1000；**v1.2.14 把服务启停 / 批量任务 15 个方法拆成 `服务面板.py`，主文件 899 / 1000（余量 101）**；后续 v1.2.21 拆出 `提示词.py`（主文件回到 940 行），v1.2.23 新增纯数据模块 `部署清单.py`，另有不参与打包的 `verify_deploy.py`。依赖单向：`视频方案启动器.py` → `服务面板.py` → `ui_kit.py` / `运行时.py`。版本号在主文件的 `APP_VER` 常量（窗口标题会带它）。
+> v1.7.0 的结构：`运行时.py` → `运行时/` 包、`ui_kit.py` → `ui/` 包（`ui_kit.py` 留兼容门面）、`服务面板.py` → `controllers/service.py` + `controllers/tasks.py`。三个包都不反向 import 业务装配代码；旧 import 路径全部保留。版本号仍在主文件的 `APP_VER`。
 
 ## 关于运行日志（v1.2.6 实测口径，v1.2.8 加落盘）
 
@@ -234,9 +237,9 @@ python 视频方案启动器.py       # 会自动认出 <部署根>，无需配�
 
 ## 缺失与部署（v1.2.23 起，v1.4.0 增强）
 
-左栏设置区下方有「缺失与部署」卡：**探测 16 项**（底座 / 节点 / 权重 / Video2X / ffmpeg / 工作流目录），
+左栏设置区下方有「缺失与部署」卡：**探测 15 项**（底座 / 节点 / 权重 / ffmpeg / 工作流目录），
 缺失项按能力给动作 —— 有 `.ps1` 的「安装」、有 HF 仓库的「下载」、有内置安装器的「安装」（ffmpeg）、
-工作流目录则给「恢复」。完整清单在「查看并处理」弹窗里按 5 组卡片展示。
+工作流目录则给「恢复」。完整清单在「查看并处理」弹窗里按 4 组卡片展示。
 
 | 能力 | 版本 | 说明 |
 |---|---|---|

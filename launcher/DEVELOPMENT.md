@@ -4,33 +4,15 @@
 
 Python GUI，管理本地三套视频 AI 方案。定位是**编排器**：自己不做推理，只负责「拉服务 / 传参调脚本 / 回传日志」。
 
-- 组成（v1.3.0 起为 7 个 py 模块，零第三方依赖）：
-  - `视频方案启动器.py` —— 配置 + 业务逻辑 + 界面装配（约 1083 行 / 逻辑行 902；版本号常量 `APP_VER` 在这里，窗口标题带它）
-  - `服务面板.py` —— **App 的服务 mixin**（v1.2.14 自主文件拆出，约 230 行 / 逻辑行 219）：
-    服务启停 / 重启 / 队列清理 / 批量任务（`svc_*` / `_run_ps` / `_task_reader` 等 15 个方法）。
-    只通过 `self.*` 使用宿主 App 的成员（pylint 的 no-member 在类级豁免并写明原因）；
-    与主程序共享**同一个** `CONFIG` 字典（主程序启动时 `服务面板.CONFIG = CONFIG` 注入引用，
-    原地 update 不换绑定）。依赖方向不变：主 → 服务面板 → ui_kit / 运行时
-  - `ui_kit.py` —— 深色自绘控件库 + 设计令牌（约 858 行 / 逻辑行 705，**不 import 业务代码**）：
-    含 **`SettingsList`**（数据驱动的设置项列表：标签行挂「打开」「修改」，值行可点）、
-    **`ask_text`**（模态输入弹窗：目录 / 文件带「浏览…」，回车保存、Esc 取消）与
-    **`WorkflowDetail`**（工作流详情：节点步骤 + 2×2 指标网格 + 推送 / 入队 / 备注按钮）
-  - `运行时.py` —— 与界面无关的运行时支撑（约 870 行 / 逻辑行 660）：子进程"不弹黑窗"标记、
-    崩溃落盘、绕代理 HTTP、**日志行解析与清洗**（ANSI 剥离 / 进度 / 级别 / 着色分类）、
-    **日志落盘**（`LogFile` / `NoopLog`）、**启动自检**（`probe_path` / `startup_lines`）、
-    **设置项的读写与打开**（`config_items` / `save_config` / `open_path`）、
-    **工作流 API 图的取用**（`pick_api` / `load_api` / `apply_input` / `apply_patch` /
-    **`extract_first_frame` / `apply_input_image`**：I2V 类方案推送前用 ffmpeg 抽所选视频首帧喂 LoadImage）、
-    **UI→API 转换器**（`is_ui_graph` / `ui_to_api` + `_ui_resolver` / `_ui_node_inputs` /
-    `_ui_input_value`，v1.2.14）、**工作流目录扫描**（`workflows_dir` / `scan_workflows` /
-    `read_workflow`）、**外部 ComfyUI 进程的查找与结束**（`find_comfy_pids` /
-    `find_main_py_pids` / `kill_pid` / `stop_external`）、**内置工作流清单**。
-    **不 import 业务代码，也不 import tkinter / ui_kit**（单向：主程序 → 运行时）
-  - `提示词.py` —— MiniMax H3 提示词装配（v1.2.21）：按官方 I2VA 结构自动补首行对齐句 +
-    `integrated_multimodal_description` / `overall_soundscape` / `non_diegetic_music` 三字段；纯逻辑
-  - `部署清单.py` —— 部署清单纯数据（v1.2.23）：`GROUPS` 5 组（公共 / Video2X / FlashVSR / SeedVR2 / MiniMax H3）
-    + `DEPLOY_ITEMS` 16 项（判定文件 / 期望大小 / 安装脚本 / HF 仓库 / sha256）；**UI 的唯一分类来源**
-  - `verify_deploy.py` —— 清单结构自检：字段齐全 / 7 元组 / 实际大小探测；命令行跑，**不参与打包**
+- 组成（v1.7.0 起为 3 个包 + 若干单文件，零第三方依赖）：
+  - `视频方案启动器.py` —— 配置 + 界面装配（版本号常量 `APP_VER` 在这里，窗口标题带它）
+  - `controllers/` —— 后台控制器：`jobs`（任务去重）/ `service`（服务启停）/ `deploy`（部署）/ `tasks`（批量任务）/ `workflow`（工作流推送）
+  - `state.py` —— 共享运行状态与纯函数（`ServiceState` / `parse_probe`）
+  - `ui/` —— 深色自绘控件与主题：`base` / `containers` / `controls` / `data` / `dialogs` / `engine_forms` / `theme` / `widgets/`；`ui_kit.py` 只做兼容门面
+  - `运行时/` —— 与界面无关的运行时支撑：`基础` / `日志` / `配置` / `环境` / `进程` / `工作流`；`__init__.py` 再导出全部旧名字
+  - `提示词.py` / `部署清单.py` / `部署下载.py` / `部署卡.py` / `桥接资源.py` —— 提示词、部署清单 / 下载与桥接资源
+  - `assets/` —— 应用图标（`launcher-icon.svg` / `launcher.png` / `launcher.ico`）
+  - `verify_deploy.py` —— 清单逻辑自检，**不参与打包**
 - 界面：深色 Fluent **三栏控制台**，蓝本为分支 `ui-redesign` 的 `redesign/video_launcher_sidebar.html`
 - **三栏分工（v1.2.5 收敛后的稳定形态）**：整体是 **2×3 网格**——上排左 / 中 / 右三栏，下排一整条运行日志（`columnspan=2`，横跨中栏 + 右栏）
   - **左栏**（跨两行、通高）＝导航（三个引擎，NavItem）+ **设置常驻**（每项两行：标签行右侧挂「打开」「修改」，值行自动换行且本身也可点改；未就绪整条转琥珀并写明原因）。左栏是"导航 + 常驻信息"，不承载会切换的内容
@@ -42,7 +24,7 @@ Python GUI，管理本地三套视频 AI 方案。定位是**编排器**：自�
 - **窗口尺寸**（v1.2.5）：1260×960、`minsize` 1040×940，且用 `min(设计值, 屏幕可用区)` 夹住 —— 高分屏下 `S()` 会放大（125% 时 `S(900)=1125`），不夹的话 1080p 屏上窗口底部（运行日志）会被顶到屏幕外。**改动行/列结构后必须重算需求高度**，否则下排会把上排挤到截断
 - 入口：`main()` → `install_crash_log()` → `ui_kit.init_scaling()` → `App(root)` → `watch_tk_errors(root)` → `root.mainloop()`
 - 配置：模块级 `CONFIG` 字典 + 可选同目录 `启动器配置.json` 覆盖
-- 交付：源码直接运行，或用 PyInstaller 打成单文件 exe（会跟随 `import ui_kit` / `import 运行时` 自动打进去）
+- 交付：源码直接运行，或用 PyInstaller 打成单文件 exe（会跟随主程序的 import 自动打进去）
 
 ## 架构说明
 
@@ -60,7 +42,7 @@ main()
      │   ├─ _select_nav(key, scroll=True)  切引擎（重绘引擎卡）+ 滚到引擎卡（scroll=False 只切不滚）
      │   ├─ _scroll_to(widget)  按控件 y 换算 yview_moveto
      │   └─ _flash_wf()         引擎卡里的「工作流选择在右栏上方 ↑」→ 描边闪烁提示位置
-     ├─ 服务控制 / 批量任务（v1.2.14 起在 服务面板.py 的 mixin 里，方法清单见该文件头注释）
+     ├─ 服务控制 / 批量任务（v1.7.0 起在 controllers/service.py 与 controllers/tasks.py）
      │   ├─ svc_start / svc_restart / svc_stop / svc_stop_queue / open_web
      │   └─ _run_ps / _task_reader / run_flashvsr / run_seedvr2 等
      ├─ 工作流
@@ -90,7 +72,7 @@ main()
      │   └─ _apply_probe()     主线程：刷圆点 / 徽标 / 按钮态
      └─ on_close()             退出前确认中断任务 / 是否一并关服务
 
-运行时.py（与 tkinter 无关）
+运行时/（与 tkinter 无关）
  ├─ NO_WINDOW = CREATE_NO_WINDOW      所有子进程都要带，否则 GUI 程序里会闪控制台窗口
  ├─ ps_quote(s)                       PowerShell 单引号转义
  ├─ NO_PROXY_OP / http_json()         绕开系统代理取 JSON（Clash 会代理 127.0.0.1 → 502）
@@ -128,7 +110,7 @@ main()
 - **接线只有一处，且位置是刻意选的**：`_drain_lines()` 是日志的唯一漏斗（`log()` 与 `_svc_reader()` 都 `put` 进 `logq`），落盘调用**夹在 `strip_ansi` 与界面 `insert` 之间** → "文件里的行 == 界面显示的行"是**结构保证**，不是人工对齐。
 - **开关走配置**：`CONFIG["log_dir"]`（默认 `APP_DIR/logs`）+ 配置项 `log_to_file`。没做界面开关是个**预算取舍** —— 复选框 + 切换处理要 13 行，会把主文件从 988 推到 1001 > 1000，直接触发拆分约定；配置驱动只增 6 行。
 - **失败必须不影响界面**：目录建不出来 / 磁盘满 / 句柄失效，一律降级为"不落盘"，只把原因记进 `degraded`。
-- 落盘实现放 `运行时.py`（纯逻辑、不 import tkinter），主文件只留建 sink + 漏斗一行 + 退出关闭。
+- 落盘实现放 `运行时/日志.py`（纯逻辑、不 import tkinter），主文件只留建 sink + 漏斗一行 + 退出关闭。
 
 **线程模型（v1.2.0 收紧，v1.2.5 加兜底）**：GUI 主线程是**唯一**允许操作控件的地方。子进程读日志、服务就绪轮询、状态探测都在 daemon 线程，结果只做两件事：写 `logq`（日志文本）或往 `uiqueue` 投**回调**；主线程的 `_drain_log` 每 150ms 统一排空。**后台线程里绝不出现 `root.after` / 控件调用**。`_drain_log` 用 `try/finally` 保证 `after` 一定续上，单个回调抛异常只记一笔、不拖垮整个心跳。
 
@@ -136,7 +118,7 @@ main()
 
 **日志来源与保真（v1.2.6 实测确立）**：日志区一共有三个来源 —— ① 本程序自己的 `[服务]`/`[工作流]`/`[队列]` 行；② 本程序**用「启动服务」拉起的** ComfyUI（`Popen(..., stderr=STDOUT)` 把 stderr 并进同一根管道，`_svc_reader()` 逐行回传，前缀 `[ComfyUI]`）；③ 批量任务的 PowerShell 输出。**外部已经启动的 ComfyUI 不在其中** —— 本程序只探测到它活着就直接返回，那些输出绑在别人的终端上，本程序没有句柄。
 
-行文本进日志区前必须过 `运行时.strip_ansi()`（ComfyUI 新版会给每条日志加 ANSI 颜色码，Tk 的 `Text` 不解析转义序列会显示成方块），着色由 `运行时.tag_for()` 判定，进度由 `运行时.progress_pct()` 解析 —— 三条规则都在 `运行时.py`，改日志显示只动那一处。
+行文本进日志区前必须过 `运行时.strip_ansi()`（ComfyUI 新版会给每条日志加 ANSI 颜色码，Tk 的 `Text` 不解析转义序列会显示成方块），着色由 `运行时.tag_for()` 判定，进度由 `运行时.progress_pct()` 解析 —— 三条规则都在 `运行时/日志.py`，改日志显示只动那一处。
 
 **依赖注入方式**：所有外部路径集中在 `CONFIG`，`_comfy_env()` 统一为子进程准备环境（PATH 前置 ffmpeg + `PYTHONIOENCODING=utf-8`），服务进程与批量任务共用同一套环境构造。
 

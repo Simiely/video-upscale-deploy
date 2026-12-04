@@ -28,7 +28,7 @@ if (Test-Cmd 'nvidia-smi') {
   }
   Write-Done "识别到 $($gpus.Count) 张 NVIDIA 显卡"
 } else {
-  Write-Note '没找到 nvidia-smi。装好 NVIDIA 驱动后重开终端再试；方案一（Video2X）走 Vulkan，对驱动要求更低。'
+  Write-Note '没找到 nvidia-smi。装好 NVIDIA 驱动后重开终端再试。'
 }
 
 # ---------- 2. 基础工具 ----------
@@ -79,14 +79,13 @@ foreach ($d in @($UPSCALE_ROOT, $UPSCALE_IO)) {
     Write-Note "$d 所在的 $q 盘不存在，请改 common.ps1 里的 UPSCALE_ROOT / UPSCALE_IO"
   }
 }
-Write-Detail '参考占用：Video2X 便携包约 0.2 GB（放大用的模型首次运行时另下）；FlashVSR 约 7 GB；SeedVR2 按档位 3.9–42.4 GB'
+Write-Detail '参考占用：FlashVSR 约 7 GB；SeedVR2 按档位 3.9–42.4 GB'
 
 # ---------- 4. 已有安装情况 ----------
 Write-Step 4 6 "已有安装情况"
 $checks = @(
   @{ Name = 'ComfyUI 底座';    Path = (Join-Path $COMFY_DIR 'main.py') },
   @{ Name = 'ComfyUI 虚拟环境'; Path = $COMFY_PY },
-  @{ Name = 'Video2X';          Path = $VIDEO2X_DIR },
   @{ Name = 'FlashVSR 节点';    Path = (Join-Path $COMFY_NODES 'ComfyUI-FlashVSR_Ultra_Fast') },
   @{ Name = 'VideoHelperSuite'; Path = (Join-Path $COMFY_NODES 'ComfyUI-VideoHelperSuite') },
   @{ Name = 'SeedVR2 节点';     Path = (Join-Path $COMFY_NODES 'seedvr2_videoupscaler') }
@@ -104,11 +103,11 @@ if ($gpus.Count -eq 0) {
   foreach ($g in $gpus) {
     # 下面三个档位名和 03-SeedVR2\批量放大.ps1 的 -Profile 一一对应，别改名字
     $plan = if ($g.VramGB -ge 22) {
-      '方案三 -Profile 24g（7B FP8 mixed + torch.compile，画质优先）+ 方案二 full；方案一出草稿'
+      '方案三 -Profile 24g（7B FP8 mixed + torch.compile，画质优先）+ 方案二 full'
     } elseif ($g.VramGB -ge 15) {
-      '方案三 -Profile 16g（3B FP16 + BlockSwap 16）+ 方案二 tiny；方案一兜底'
+      '方案三 -Profile 16g（3B FP16 + BlockSwap 16）+ 方案二 tiny'
     } else {
-      '方案一 Real-CUGAN（最快最稳）+ 方案二 tiny-long；方案三 -Profile 12g（3B FP8 + BlockSwap 24）只用于关键镜头'
+      '方案二 tiny-long 日常用；方案三 -Profile 12g（3B FP8 + BlockSwap 24）只用于关键镜头'
     }
     Write-Host ("    [{0}] {1} {2} GB -> {3}" -f $g.Index, $g.Name, $g.VramGB, $plan) -ForegroundColor Gray
   }
@@ -119,9 +118,7 @@ if ($gpus.Count -eq 0) {
 
 # ---------- 6. 下一步 ----------
 Write-Step 6 6 "下一步"
-Write-Host "    1) 先跑方案一（最快见效，不吃显存）：" -ForegroundColor Gray
-Write-Host "       powershell -File `"$PSScriptRoot\01-Video2X\安装Video2X.ps1`"" -ForegroundColor DarkGray
-Write-Host "    2) 再装 ComfyUI 底座（方案二、三共用）：" -ForegroundColor Gray
+Write-Host "    1) 先装 ComfyUI 底座（方案二、三共用）：" -ForegroundColor Gray
 Write-Host "       powershell -File `"$PSScriptRoot\00-ComfyUI底座\安装ComfyUI.ps1`"" -ForegroundColor DarkGray
-Write-Host "    3) 按显卡档次装方案二 / 方案三，见 docs\使用指南.md" -ForegroundColor Gray
+Write-Host "    2) 按显卡档次装方案二 / 方案三，见 docs\使用指南.md" -ForegroundColor Gray
 Write-Host ""

@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import threading
 import time
+import zipfile
 from dataclasses import asdict, dataclass, field
 
 from .errors import DownloadError
@@ -103,6 +104,20 @@ def merge_parts(zip_path, part_dir, plan):
     return os.path.getsize(zip_path) == plan.total
 
 
+def zip_ok(path):
+    """轻量结构校验：能打开 zip 且中央目录非空。
+
+    只比总字节不够——错误页/截断文件也可能刚好等于 total，之后每次安装都会
+    在解压时失败，而且坏包会被当成“已下载”永久复用。这里只读中央目录，不扫
+    全部数据，开销很小；真正的 CRC 错误由 installer.extract 负责删除重下。
+    """
+    try:
+        with zipfile.ZipFile(path) as z:
+            return bool(z.infolist())
+    except (OSError, zipfile.BadZipFile):
+        return False
+
+
 class Downloader:
     def __init__(self):
         self._procs = []
@@ -156,8 +171,15 @@ class Downloader:
         total = self.probe_total(sources[0], proxy) or self.probe_total(sources[1], proxy)
         if not total:
             raise DownloadError("无法获取文件大小（镜像与直连都失败）")
-        if os.path.exists(zip_path) and os.path.getsize(zip_path) >= total:
-            return zip_path
+        if os.path.exists(zip_path):
+            have = os.path.getsize(zip_path)
+            if have == total:
+                if zip_ok(zip_path):
+                    return zip_path
+                os.remove(zip_path)          # 大小对但不是有效 zip：坏包不能复用
+                shutil.rmtree(part_dir, ignore_errors=True)
+            elif have > total:
+                os.remove(zip_path)      # 比远端大：续传修不了，只能重下
 
         plan = load_plan(plan_path, total, release.tag, release.asset)
         if plan is not None and plan.base and not os.path.exists(zip_path):
@@ -173,6 +195,10 @@ class Downloader:
             raise DownloadError("已取消")
         if not merge_parts(zip_path, part_dir, plan):
             raise DownloadError("合并后大小不符，再点一次会续传")
+        if not zip_ok(zip_path):
+            os.remove(zip_path)
+            shutil.rmtree(part_dir, ignore_errors=True)
+            raise DownloadError("下载包不是有效 zip，已删除，请重试")
         shutil.rmtree(part_dir, ignore_errors=True)
         return zip_path
 
@@ -188,7 +214,10 @@ class Downloader:
                     if stop_event is not None and stop_event.is_set():
                         return
                     got = os.path.getsize(part) if os.path.exists(part) else 0
-                    if got >= want:
+                    if got > want:           # 超长残段：删掉重下，别接着追加
+                        os.remove(part)
+                        got = 0
+                    if got == want:
                         with results_lock:
                             results.append(True)
                         return
@@ -210,10 +239,14 @@ class Downloader:
                             return
                         time.sleep(0.2)
                     fh.close()
-                    if os.path.getsize(part) >= want:
+                    size = os.path.getsize(part) if os.path.exists(part) else 0
+                    if size == want:
                         with results_lock:
                             results.append(True)
                         return
+                    if size > want:
+                        os.remove(part)      # 服务器忽略 Range 时可能写超长，下次重来
+                        continue
             with results_lock:
                 results.append(False)
 

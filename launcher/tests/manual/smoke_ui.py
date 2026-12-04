@@ -3,7 +3,7 @@
 
 **为什么它在仓库里**：拆 mixin（v1.5.0 把部署卡搬去 `部署卡.py`）这类改动，
 import 阶段完全看不出问题——方法搬过去了、宿主没接上，只有 App 实例化到那一步才炸。
-本脚本就是那道闸：9 条断言 + 一张截图。
+本脚本就是那道闸：13 条断言 + 一张截图。
 
 跑法（必须用带 tkinter 的解释器）：
     python launcher/tests/manual/smoke_ui.py
@@ -15,6 +15,20 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAUNCHER = os.path.dirname(os.path.dirname(HERE))          # launcher/tests/manual → launcher
+
+
+def _session_locked():
+    """Windows 锁屏时 ImageGrab 只会抓到锁屏壁纸，和 UI 无关，直接跳过截图。"""
+    if sys.platform != "win32":
+        return False
+    try:
+        import subprocess
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq LogonUI.exe", "/NH"],
+                             capture_output=True, text=True, timeout=5,
+                             creationflags=0x08000000)
+        return "LogonUI.exe" in (out.stdout or "")
+    except Exception:
+        return False
 
 # ⚠️ 必须**强制覆盖**，不能用 setdefault：父进程可能是别的 PyInstaller 程序，
 # 会把 TCL_LIBRARY 留在环境里指向它自己的 _tcl_data，报
@@ -57,10 +71,10 @@ def main():
     check(isinstance(app, v.部署卡.部署卡), "App 实例是 部署卡 mixin 的实例")
     check(v.部署卡.CONFIG is v.CONFIG, "部署卡.CONFIG 与主程序是同一个字典")
 
-    # 2) 部署卡真的刷出了 16 项
+    # 2) 部署卡真的刷出了 15 项
     rows = v.dw.deploy_inventory(v.CONFIG)
-    check(len(rows) == 16, "清单 16 项（实际 %d）" % len(rows))
-    print("        就绪 %d / 16" % sum(1 for r in rows if r[2] == "就绪"))
+    check(len(rows) == 15, "清单 15 项（实际 %d）" % len(rows))
+    print("        就绪 %d / 15" % sum(1 for r in rows if r[2] == "就绪"))
     sum_lab = getattr(app, "_deploy_sum", None)
     check(sum_lab is not None, "侧栏部署摘要控件存在")
     if sum_lab is not None:
@@ -77,22 +91,73 @@ def main():
         _t.sleep(0.05)
     check("冒烟" in app.logtxt.get("1.0", "end-1c"), "日志能进日志区")
 
-    # 4) 体积口径（1 GB = 10⁹）
+    # 4) 三张引擎表单都能建（拆 engine_forms 后宿主协议要接全）
+    app._select_nav("seedvr2", scroll=False)
+    root.update_idletasks()
+    check(getattr(app, "sv_prof", None) is not None and app.sv_prof.value == "平衡 · 16g"
+          and app.sv_res.value == "1080" and app.sv_over.get() is False,
+          "SeedVR2 表单默认值正确")
+
+    app._select_nav("minimax", scroll=False)
+    root.update_idletasks()
+    check(app.mm_prompt is not None and app._mm_prompt_text() != "",
+          "MiniMax 表单带默认提示词")
+    app.mm_prompt.insert("end", " 冒烟提示词")
+    app._select_nav("flashvsr", scroll=False)
+    root.update_idletasks()
+    check(app.fv_mode.value == "通用 · 动画" and app.fv_scale.value == "2x"
+          and app.fv_auto.get() is True, "FlashVSR 表单默认值正确")
+    app._select_nav("minimax", scroll=False)
+    root.update_idletasks()
+    check("冒烟提示词" in app._mm_prompt_text(), "切走再切回不丢提示词")
+    app._select_nav("flashvsr", scroll=False)
+    root.update_idletasks()
+
+    # 5) 体积口径（1 GB = 10⁹）
     check(v.rt.human_size(20970379616) == "20.97 GB", "human_size 口径正确（20.97 GB）")
 
     root.update_idletasks()
     w, h = root.winfo_width(), root.winfo_height()
+    # 截图前把指针移到窗口外：按钮 hover / 品牌 logo 提示都会改变像素，
+    # 指针停在窗口内任何位置都可能触发 tooltip，最稳的是移到窗口右下角之外。
+    try:
+        root.event_generate("<Motion>", warp=True, x=w + 30, y=h + 30)
+        for _ in range(6):
+            root.update()
+            _t.sleep(0.05)
+    except Exception:
+        pass
+
+    # 抓图前把窗口提到最前：指针移出后别的窗口可能盖上来，截到浏览器就白比了
+    try:
+        root.deiconify()
+        root.state("normal")
+        root.lift()
+        root.attributes("-topmost", True)
+        root.update()
+        _t.sleep(0.2)          # 等窗口动画结束，避免抓到过渡帧
+    except Exception:
+        pass
+
     print("        窗口 %dx%d" % (w, h))
 
-    try:
-        import tempfile
-        from PIL import ImageGrab
-        x, y = root.winfo_rootx(), root.winfo_rooty()
-        shot = os.path.join(tempfile.gettempdir(), "launcher-smoke.png")
-        ImageGrab.grab(bbox=(x, y, x + w, y + h)).save(shot)
-        print("        截图（屏幕抓取）：%s" % shot)
-    except Exception as exc:              # 截图只是留证，装不上 Pillow 不算失败
-        print("        截图跳过：%r" % (exc,))
+    if _session_locked():
+        print("        截图跳过：Windows 会话已锁定")
+    else:
+        try:
+            import tempfile
+            from PIL import ImageGrab
+            x, y = root.winfo_rootx(), root.winfo_rooty()
+            shot = os.path.join(tempfile.gettempdir(), "launcher-smoke.png")
+            ImageGrab.grab(bbox=(x, y, x + w, y + h)).save(shot)
+            print("        截图（屏幕抓取）：%s" % shot)
+        except Exception as exc:              # 截图只是留证，装不上 Pillow 不算失败
+            print("        截图跳过：%r" % (exc,))
+        finally:
+            try:
+                root.attributes("-topmost", False)
+            except Exception:
+                pass
 
     root.destroy()
     print("\n结果：", "全部通过" if not fails else "有 %d 项失败" % len(fails))

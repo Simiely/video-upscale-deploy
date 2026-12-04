@@ -1,7 +1,7 @@
 # 04-VisualEnhancer · DLSS 5 视觉增强启动器（非 ComfyUI）
 
 **方案四**：面向 [Merserk Visual Enhancer](https://github.com/Merserk/dlss5-visual-enhancer) 的桌面部署助手。
-它不依赖 ComfyUI、不占显存，跟前面三套方案的定位不同——前三套做「超分/修复」，
+它不依赖 ComfyUI、不占显存，跟前面两套方案的定位不同——前两套做「超分/修复」，
 这一套做「神经渲染 + DLSS SR + RTX VSR」的实时增强，适合边看边调、快速预览。
 
 本目录只放 **VEHelper**（下载 + 安装 + 启动的图形界面），官方程序本体由它下载到

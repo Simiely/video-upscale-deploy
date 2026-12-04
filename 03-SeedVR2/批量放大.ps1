@@ -36,7 +36,9 @@
 param(
   [Parameter(Mandatory = $true)][string]$InputPath,
 
-  [ValidateSet('12g', '16g', '24g', 'custom')][string]$Profile = '24g',
+  # 默认 auto：按 nvidia-smi 的总显存自动选 12g / 16g / 24g；
+  # 探测不到显存会直接报错，要求显式指定（不再默认 24g）。
+  [ValidateSet('auto', '12g', '16g', '24g', 'custom')][string]$Profile = 'auto',
 
   # ---- 以下参数留空则用 Profile 的推荐值 ----
   [string]$DitModel = '',
@@ -71,6 +73,8 @@ param(
 . "$PSScriptRoot\..\common.ps1"
 
 # ---------- 1. 按显卡档次套用推荐参数 ----------
+# 默认 auto：按 nvidia-smi 的总显存选档。以前默认 24g，12G/16G 的卡直接 OOM。
+$Profile = Resolve-SeedVr2Profile -Profile $Profile
 $rec = switch ($Profile) {
   '12g' { @{ Dit = 'seedvr2_ema_3b_fp8_e4m3fn.safetensors'; Res = 1080; Batch = 5;  Swap = 24; Offload = $true;  Tiled = $true;  Compile = $false } }
   '16g' { @{ Dit = 'seedvr2_ema_3b_fp16.safetensors';      Res = 1080; Batch = 9;  Swap = 16; Offload = $true;  Tiled = $true;  Compile = $false } }
@@ -140,6 +144,16 @@ if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Forc
 
 $isDir = Test-Path $InputPath -PathType Container
 if (-not (Test-Path $InputPath)) { throw "输入路径不存在：$InputPath" }
+
+# 安全闸：SeedVR2 的 CLI 收到 --output <目录> 时，输出名就是「输入名.mp4」，不会加后缀。
+# 如果输出目录与输入目录相同，CLI 会先把源文件覆盖掉，脚本再改名也救不回来。
+# 所以这里直接拒绝，宁可让用户换一个 -OutDir，也不冒丢源文件的风险。
+$inFull  = (Get-Item $InputPath).FullName
+$outFull = (Get-Item $OutDir).FullName
+$inDir   = if ($isDir) { $inFull } else { Split-Path $inFull -Parent }
+if ($inDir.TrimEnd('\') -ieq $outFull.TrimEnd('\')) {
+  throw "输出目录不能与输入目录相同：$outFull`nSeedVR2 的 CLI 会先写出同名的「输入名.mp4」，再改名；同目录会覆盖源文件。请换一个 -OutDir。"
+}
 
 # ---------- 3. 拼命令行 ----------
 # --model_dir 显式指定，免得 CLI 在 import folder_paths 失败时回退到 ./models/SEEDVR2
@@ -229,7 +243,9 @@ if (-not $isDir) {
   $new = @()
   foreach ($d in $watch) {
     $new += Get-ChildItem $d -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.LastWriteTime -ge $startTime -and $_.Extension -match '^\.(mp4|mkv|mov|webm)$' }
+            Where-Object { $_.FullName -ne $inFull -and
+                           $_.LastWriteTime -ge $startTime -and
+                           $_.Extension -match '^\.(mp4|mkv|mov|webm)$' }
   }
   if ($new.Count -gt 0) {
     $src = ($new | Sort-Object LastWriteTime -Descending)[0]
@@ -237,37 +253,68 @@ if (-not $isDir) {
     if ((Test-Path $target) -and -not $Overwrite) {
       Write-Note "输出已存在：$target（加 -Overwrite 可覆盖）"
     } else {
-      Move-Item -Path $src.FullName -Destination $target -Force
+      try {
+        Move-Item -Path $src.FullName -Destination $target -Force -ErrorAction Stop
+      } catch {
+        Write-Note "移动输出失败：$($_.Exception.Message)"
+        exit 1
+      }
+      if (-not (Test-Path $target)) {
+        Write-Note "移动后找不到输出文件：$target"
+        exit 1
+      }
       [void](Restore-AudioTrack -Source $InputPath -Target $target)
       $mb = [math]::Round((Get-Item $target).Length / 1MB, 1)
       Write-Done ("完成，用时 {0:hh\:mm\:ss}，输出 {1} MB" -f $sw.Elapsed, $mb)
     }
   } else {
     Write-Note '跑完了但没定位到新文件，请检查上面日志里的输出路径'
+    exit 1
   }
 } else {
   # 目录模式下 CLI 输出的文件名与输入同名（只把扩展名统一成 mp4）。
   # 这里统一改名加上 _<分辨率>p_seedvr2 后缀，原因有两个：
-  #   1) 与方案一（_2x）、方案二（_4x_flashvsr）的命名保持一致，三个方案的产物能一眼区分；
-  #   2) 避免「输入目录 == 输出目录」时，输出把源文件直接覆盖掉。
-  $renamed = 0; $fixed = 0
+  #   1) 与方案二（_4x_flashvsr）的命名保持一致，两个方案的产物能一眼区分；
+  #   2) 与输入文件区分开；同目录用法已在上面被拒绝，这里只负责统一产物命名。
+  $renamed = 0; $fixed = 0; $missing = 0
   foreach ($srcFile in (Get-VideoFiles -Path $InputPath)) {
     $base = [IO.Path]::GetFileNameWithoutExtension($srcFile.Name)
     $raw  = Join-Path $OutDir "$base.mp4"
     $dst  = Join-Path $OutDir "${base}_${Resolution}p_seedvr2.mp4"
-    if (-not (Test-Path $raw)) { Write-Note "没找到输出，跳过：$raw"; continue }
+    if (-not (Test-Path $raw)) { $missing++; Write-Note "没找到输出，跳过：$raw"; continue }
+    $rawItem = Get-Item $raw
+    if ($rawItem.LastWriteTime -lt $startTime.AddSeconds(-2)) {
+      $missing++; Write-Note "输出不是本次生成的，跳过：$raw"; continue
+    }
     if ((Test-Path $dst) -and -not $Overwrite) {
       Write-Note "输出已存在，跳过：$dst（加 -Overwrite 可覆盖）"
       continue
     }
-    if ($raw -ne $dst) { Move-Item -Path $raw -Destination $dst -Force }
+    if ($raw -ne $dst) {
+      try {
+        Move-Item -Path $raw -Destination $dst -Force -ErrorAction Stop
+      } catch {
+        $missing++; Write-Note "移动输出失败：$($_.Exception.Message)"; continue
+      }
+    }
+    if (-not (Test-Path $dst)) {
+      $missing++; Write-Note "移动后找不到输出文件：$dst"; continue
+    }
     $renamed++
     if (Restore-AudioTrack -Source $srcFile.FullName -Target $dst) { $fixed++ }
   }
   Write-Done ("处理完成，用时 {0:hh\:mm\:ss}" -f $sw.Elapsed)
   Write-Detail "已处理 $renamed 个文件"
   if ($fixed -gt 0) { Write-Detail "已为 $fixed 个输出回接音轨" }
+  if ($missing -gt 0) {
+    Write-Note "有 $missing 个输入文件没有得到输出，本次按失败退出（详见上面的「没找到输出」）"
+    exit 1
+  }
 }
 
 Write-Host ""
 Write-Host "输出目录：$OutDir" -ForegroundColor Green
+
+# 成功也显式 exit 0：脚本里跑过 ffmpeg/ffprobe/python 等原生命令，
+# 不重置的话 $LASTEXITCODE 可能停在非 0，调用方会误判失败。
+exit 0

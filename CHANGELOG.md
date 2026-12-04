@@ -4,6 +4,54 @@
 
 ---
 
+## 仓库 · 2026-12-04 · 启动器 v1.7.0：三包拆分 + 应用图标
+
+- `launcher/运行时.py`（1384 行 / 非空 1177）→ `launcher/运行时/` 包：基础 / 日志 / 配置 / 环境 / 进程 / 工作流；
+  `__init__.py` 逐一再导出旧名字，`import 运行时 as rt` 与 `from 运行时 import x` 全部不变
+- `launcher/ui_kit.py` → `launcher/ui/` 包（base / containers / controls / data / dialogs / engine_forms / theme / widgets）；
+  `ui_kit.py` 只保留兼容门面；新增控件画廊
+- 新增 `controllers/`（jobs / service / deploy / tasks / workflow）与 `state.py`；删除 `服务面板.py`，
+  服务启停与批量任务分别交给 ServiceController / TaskController
+- 新增应用图标 `assets/launcher-icon.svg` / `launcher.png` / `launcher.ico`（16–256 七档）；
+  `ui/branding.py` 在建窗时设置标题栏 / 任务栏图标，`VideoLauncher.spec` 同时写入 exe 图标与 `datas`
+- 性能（本机两次 13 轮冷进程采样，HEAD → 当前）：`import 运行时` +0.6~3.8ms；启动器完整 import +4~7ms；
+  建窗完成 +15~17ms（约 +3~3.5%）；模块数 194→218。相对服务启动 / 模型加载的秒级耗时可忽略
+- 验收：launcher 145 例、smoke_ui 13 项、verify_deploy 15/15、VisualEnhancer 20 例、
+  check_text / repo-kit / check_ps 全过；截图内容区 `content bbox None`
+
+## 仓库 · 2026-12-04 · 稳定性复审修复
+
+- SeedVR2 批量放大拒绝「输入目录 == 输出目录」：CLI 会先写同名 `输入名.mp4` 再改名，同目录会覆盖源文件
+- `_curl_download` 加 `-sS`（静默进度）与 2 小时硬超时；分段下载的 stderr 改 `DEVNULL`，修长下载把管道写满后挂死
+- 批量脚本 `Move-Item` 改 `-ErrorAction Stop` 并计入失败；SeedVR2 目录模式校验输出 mtime；FlashVSR 只认视频扩展名
+- HF 下载在大小未知时拒绝 0 字节文件；VE 下载复用前校验 zip 结构，解压遇到坏包自动删除
+- 启动器：部署安装改 UTF-8 `-Command`，修中文日志乱码；`_object_info` / `svc_stop_queue` 移后台线程；日志每 tick 限 200 行
+- 启动器：关窗时终止部署进程树；部署弹窗滚轮不再抢全局 `bind_all`；探测线程防重入；部署清单复用已扫描结果
+- `versions.json` 改临时文件原子替换；`安装ComfyUI.ps1` 的完成提示不再被 `exit 0` 截断
+
+## 仓库 · 2026-12-04 · 移除 Video2X 方案
+
+- 删除 `01-Video2X/` 整个模块（安装 / 批量放大 / WinForms 界面三个脚本）
+- `versions.json` 去掉 `video2x` 段；`版本管理.ps1` 的组件只剩 `comfyui / flashvsr / seedvr2 / all`
+- `common.ps1` 去掉 `VIDEO2X_DIR`；`检查环境.ps1` 的体检项、显卡建议与下一步不再提 Video2X
+- 启动器部署清单 16 → **15 项**、`GROUPS` 5 → **4 组**；`部署卡` 去掉只给 Video2X 用的 `size_hint` 分支
+- 文档：README / 使用指南 / 架构 / 目录结构 / AGENTS / DEVELOPMENT 与两个 Video2X 问题记录页同步清理；
+  CHANGELOG 与 `docs/版本历史.md` 的既有历史条目保留
+- 本机 `C:\AI\Video2X` 一并卸载
+
+## 仓库 · 2026-12-04 · 部署健壮性与版本锁
+
+- 批量脚本失败 `exit 1`、成功 `exit 0`；启动器改取 `$LASTEXITCODE`，不再用 `$?` 判断
+- FlashVSR 音轨三态：`Test-HasAudio` 支持「判断不了」，无音轨不再连 `audio`，探测失败要求 `-HasAudio` / `-NoAudio`
+- 下载完整性：大小必须**精确相等**；HF 按 LFS SHA256、GitHub 按资产 digest 校验；Release 附 `SHA256SUMS`，上传后回验哈希
+- 发版恢复 TLS 证书校验（去掉 `CERT_NONE`）
+- SeedVR2 `-Profile auto`：按 `nvidia-smi` 总显存选 12g / 16g / 24g；探测失败要求显式指定
+- 新增 `versions.json` + `版本管理.ps1`：默认装已验证版本，`-Latest` 追新并在自检通过后回写；安装脚本支持 `-Uninstall`
+- PyTorch 栈按 CUDA 索引锁版本，并把实际安装版本写成 `constraints-torch.txt`，后续 pip 安装统一带 `-c`
+- 发版前置门禁加入 `tools/check_ps.ps1`（PowerShell 语法），与 `check_text.py` 一起在 `发版.py` 里先跑
+- 画质默认值（preset / crf / batch_size / resolution）保持不动，并加回归用例锁住，改之前必须先出基准
+- 验收：启动器 78 例 + VEHelper 19 例通过，`tools/check_text.py` 通过，PS 5.1 全量解析通过
+
 ## 仓库 · 2026-11-19 · 拆 README / DEVELOPMENT 为「门面 + 子页」
 
 - `README.md` 221 → **149 行**：逐文件目录树整段搬到 `docs/目录结构.md`（56 行，一字未删）；

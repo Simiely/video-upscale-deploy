@@ -1,6 +1,6 @@
 # AGENTS.md · 项目规则
 
-> 📌 **文档基线**：2026-11-19（commit `9524df0`）拆 README/DEVELOPMENT 为门面 + 子页（kit 2.9.0 / 规范 2.1.4）
+> 📌 **文档基线**：2026-12-04（本次提交）启动器 v1.7.0 三包拆分与图标；文档门面结构沿用 2026-11-19（commit `9524df0`，kit 2.9.0 / 规范 2.1.4）
 > **更新文档/代码后，请更新此行**（日期 + 新 commit hash），并在 CHANGELOG 追加版本
 
 只写代码里看不出的信息。细节见 [DEVELOPMENT.md](DEVELOPMENT.md) 与 [docs/使用指南.md](docs/使用指南.md)。
@@ -19,7 +19,7 @@
 | `04-VisualEnhancer/` | 方案四：Merserk Visual Enhancer 下载/安装/启动器（非 ComfyUI） | Python 3.12+ / tkinter + sv-ttk | 改下载链路、界面、打包 |
 
 > ⚠️ **改工作流文件名要同步三处**（v1.8.0 那次改名就是这三处）：
-> ① `workflows/` 里的文件名 → ② `launcher/运行时.py` 的 `WORKFLOWS` 里六条 `api` 路径
+> ① `workflows/` 里的文件名 → ② `launcher/运行时/工作流.py` 的 `WORKFLOWS` 里六条 `api` 路径
 > → ③ ComfyUI `user/default/workflows/` 下的画布原件名（对应 `launcher/桥接资源.py` 的 `WF_UI_SOURCES`）。
 > 合并解决了"两个仓库来回同步"，但这三处还在同一仓库的不同位置，改名时别漏。
 
@@ -30,14 +30,13 @@
 | 脚本运行环境 | Windows PowerShell **5.1**（不是 PowerShell 7，别用 `??`、`&&` 等新语法） |
 | 基础 Python | 3.12 / 3.13，自动探测（`common.ps1` 的 `Get-BasePython`） |
 | PyTorch | CUDA 版，按 cu130 → cu128 → cu126 依次尝试，验证 `torch.cuda.is_available()` |
-| ComfyUI | `comfyanonymous/ComfyUI`（跟随 main），装进 `C:\AI\ComfyUI\.venv` |
+| ComfyUI | `comfyanonymous/ComfyUI`（**默认锁 `versions.json` 里的已验证 commit**；`-Latest` 才追 main），装进 `C:\AI\ComfyUI\.venv` |
 | ComfyUI-Manager | `ltdrdata/ComfyUI-Manager` |
 | 视频读写节点 | `Kosinkadink/ComfyUI-VideoHelperSuite` |
 | 方案二节点 | `lihaoyun6/ComfyUI-FlashVSR_Ultra_Fast` |
 | 方案二权重 | HF `JunhaoZhuang/FlashVSR-v1.1`（4 个主要文件约 6.95 GB，落到 `models\FlashVSR-v1.1`） |
 | 方案三节点 | `numz/ComfyUI-SeedVR2_VideoUpscaler`（**v2.5.24**，自带 `inference_cli.py`） |
 | 方案三权重 | HF `numz/SeedVR2_comfyUI` + `AInVFX/SeedVR2_comfyUI` |
-| 方案一 | `k4yt3x/video2x` **6.4.0** Windows 便携版（C++/Vulkan，不依赖 Python/CUDA） |
 | HF 下载源 | 默认 `hf-mirror.com`，可用环境变量 `HF_ENDPOINT` 覆盖 |
 | VEHelper 运行/打包 | Python 3.14.6（本机）+ tkinter + `sv-ttk` 2.6.1；PyInstaller 6.22.3，产物 `VEHelper.exe` |
 | 方案四外部程序 | `Merserk/dlss5-visual-enhancer` 桌面版，默认安装到 `D:\Tool\VisualEnhancer`（不入库） |
@@ -52,7 +51,7 @@
 - **`--dit_model` 只认注册表里的名字**：候选项 = 节点 `src/utils/model_registry.py` 的 `MODEL_REGISTRY` ∪ 磁盘已有文件。名字写错，ComfyUI 下拉框里就选不到。
 - **FlashVSR 需要 `posi_prompt.pth`**：它不在 HF 权重里，随节点仓库提交，由 `nodes.py` 从节点目录加载。必须完整 clone，不能用手工 zip。
 - **NVENC 格式没有 `crf`**：VideoHelperSuite 里 `nvenc_*` 用 `bitrate` + `megabit`，`h264/h265-mp4` 用 `crf`。传错会被静默忽略，输出质量不受控。
-- **批量脚本的输入参数叫 `-InputPath`，不能叫 `-Input`**：`$Input` 会撞 PowerShell 自动变量 `$input`，`Get-VideoFiles -Path $Input` 拿到空串后报 `Cannot bind argument to parameter 'Path' because it is an empty string`。三个批量脚本统一用 `-InputPath`，改脚本/文档时别改回去。
+- **批量脚本的输入参数叫 `-InputPath`，不能叫 `-Input`**：`$Input` 会撞 PowerShell 自动变量 `$input`，`Get-VideoFiles -Path $Input` 拿到空串后报 `Cannot bind argument to parameter 'Path' because it is an empty string`。两个批量脚本统一用 `-InputPath`，改脚本/文档时别改回去。
 - **12G 卡跑 FlashVSR 必须开分块**：`tiled_dit` / `tiled_vae` 关掉任意一个都会 OOM（实测节点申请 19.02 GiB，而 12G 卡上限 11.99 GiB）。这两个开关只对 24G 卡有意义。
 - **FlashVSR 权重目录布局是写死的**：节点 `nodes.py` 用 `model_path = models_dir / model`，所以必须落在 `models\FlashVSR-v1.1`，不能套一层 `models\FlashVSR\FlashVSR-v1.1`。
 - **hf-mirror 拉大文件要关 xet**：设 `HF_HUB_DISABLE_XET=1` 并降为单线程续传，否则 5 GB 级文件会反复中断，还会留下巨型 `.incomplete` 残留。
@@ -62,6 +61,7 @@
 - **SeedVR2 的 CLI 完全不处理音频**：`inference_cli.py` 的 `add_argument` 全表里没有任何音频项，输出天然无音轨。单文件与目录两种模式都由 `批量放大.ps1` 收尾时调 `Restore-AudioTrack` 用 ffmpeg 流拷贝接回（`-c:v copy -c:a copy`）。
 - **校验输出要看编码，不能只看「跑完了」**：SeedVR2 在 ffmpeg 后端不可用时会**静默退回 opencv**，写成 MPEG-4 Part 2（`codec_name=mpeg4`，同画质体积大得多）。用 ffprobe 核对 `codec_name` 应为 `h264`、帧数与源一致、有 `aac` 音轨。
 - **`VHS_LoadVideoPath` 连了 `audio` 就不能喂无音轨素材**：该节点的 audio 输出是**惰性对象**，被下游引用时才调 `get_audio()`（`videohelpersuite/utils.py`）；源没有 audio 流时 ffmpeg 报 `Output file does not contain any stream`，VHS 把 stderr 包成 Exception **直接抛，不做降级**——任务在 node 1 就 error，信息是 `VHS failed to extract audio from ...`。无音轨素材要么断开这条线（见 `workflows/FlashVSR/FlashVSR-放大2x-无音轨素材.json`），要么先补一条静音轨。用 `ffprobe -v error -show_entries stream=codec_type -of csv=p=0 x.mp4` 判断。
+- **版本默认按 `versions.json` 锁**：安装脚本默认装已验证的 commit/tag/revision，加 `-Latest` 才追远端最新，并在节点加载 / 权重校验 / CLI 自检通过后回写锁文件。已存在的 git 目录只在工作区（已跟踪文件）干净时才更新，有本地改动会直接拒绝——别手动改完节点又跑 `-Latest`。日常查看 / 更新 / 卸载统一用 `版本管理.ps1`。
 - **ComfyUI 的产物只能落在 output 根目录之内**：`folder_paths.get_save_image_path()` 会校验，绝对路径（跨盘/同盘）与 `..\..` 一律抛 `Saving image outside the output folder is not allowed.`。改落点只能用启动参数 `--output-directory`（`启动ComfyUI.ps1` 已暴露为 `-OutputDirectory`，默认跟随 `common.ps1` 的 `UPSCALE_IO\output`）——**改工作流里的 `filename_prefix` 做不到**。
   - ⚠️ **配套坑（v1.9.1 修）**：既然落点**只**由启动参数决定，那**每一条拉起 ComfyUI 的路径都必须显式传它** —— 漏一条就多一个输出落点。启动器曾漏传，导致画布手动跑的产物落在 `<comfy_dir>\output`，而界面显示的是另一个目录（用户报"输出目录又变了"）。现在三处已统一到 `$OUTPUT_DIR`：`启动ComfyUI.ps1`、启动器 `launcher/`（v1.2.20）、`02-FlashVSR/批量放大.ps1 -AutoStart`（v1.9.1）。**以后新增任何拉起 ComfyUI 的代码点，都要把 `--output-directory` 带上。**
   - ⚠️ **同源坑**：`02-FlashVSR/批量放大.ps1` 取产物靠「提交前后目录差集」，所以它的 `$comfyOutDir` 必须与同一个输出根对齐（v1.9.1 已从写死的 `$COMFY_DIR\output` 改为 `$OUTPUT_DIR`）。两者不一致时脚本会报「跑完了但没找到输出文件」——那是**找错目录**，不是任务失败。
@@ -120,7 +120,7 @@ python -m PyInstaller --clean --noconfirm VEHelper.spec
 
 - 完整部署手册与修订记录：@docs/使用指南.md
 - 架构说明（组件职责 / 批量通道 / 设计决策 / 性能基准）：@docs/架构.md
-- 问题索引（一坑一篇，20 条）：@docs/问题记录/index.md
+- 问题索引（一坑一篇，18 条）：@docs/问题记录/index.md
 - 项目概览与索引：@DEVELOPMENT.md
 - 版本变更：@CHANGELOG.md
 

@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
 import os
 import tempfile
+import types
 import unittest
+import zipfile
 
 from vehelper import downloader as dl
+from vehelper.errors import DownloadError
 
 
 class TestPlanRanges(unittest.TestCase):
@@ -63,6 +66,59 @@ class TestPlanJson(unittest.TestCase):
 
     def test_invalid(self):
         self.assertIsNone(dl.plan_from_dict({"total": "x"}))
+
+
+class TestExactSize(unittest.TestCase):
+    """已有 zip 必须「精确等于」远端大小才算完成；超长残件不能复用。"""
+
+    @staticmethod
+    def _release():
+        return types.SimpleNamespace(tag="v1", asset="a.zip", url="https://example/a.zip")
+
+    def _downloader(self, total):
+        d = dl.Downloader()
+        d.probe_total = lambda *_a, **_k: total
+        d.sources = lambda _url: ["https://example/a.zip", "https://example/b.zip"]
+        return d
+
+    def test_大小相等且zip有效直接复用(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "a.zip")
+            with zipfile.ZipFile(p, "w") as z:
+                z.writestr("a.txt", "x")
+            total = os.path.getsize(p)
+            self.assertEqual(self._downloader(total).download(self._release(), td), p)
+
+    def test_大小相等但坏包不复用(self):
+        """大小对但不是 zip（错误页/截断文件）必须删掉重下，不能永久复用。"""
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "a.zip")
+            with open(p, "wb") as fh:
+                fh.write(b"0123456789")
+            d = self._downloader(10)
+
+            def stop(*_a, **_k):
+                raise DownloadError("stop")
+
+            d._run_segments = stop
+            with self.assertRaises(DownloadError):
+                d.download(self._release(), td)
+            self.assertFalse(os.path.exists(p))
+
+    def test_超长残件先删除再重下(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "a.zip")
+            with open(p, "wb") as fh:
+                fh.write(b"x" * 11)
+            d = self._downloader(10)
+
+            def stop(*_a, **_k):
+                raise DownloadError("stop")
+
+            d._run_segments = stop                      # 只验证删除动作，不碰网络
+            with self.assertRaises(DownloadError):
+                d.download(self._release(), td)
+            self.assertFalse(os.path.exists(p))
 
 
 if __name__ == "__main__":

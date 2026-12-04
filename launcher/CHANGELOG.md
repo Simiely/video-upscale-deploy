@@ -2,6 +2,33 @@
 
 本文件记录本项目的版本变更。格式：版本号 + 日期 + 变更分类。
 
+## v1.7.0 · 2026-12-04
+
+**三包拆分（controllers / ui / 运行时）+ 应用图标。**
+
+### 结构
+- `运行时.py`（1384 行 / 非空 1177）→ `运行时/` 包：`基础` / `日志` / `配置` / `环境` / `进程` / `工作流`；
+  `__init__.py` 显式再导出全部旧名字，`import 运行时 as rt`、`from 运行时 import x` 不变
+- `ui_kit.py` → `ui/` 包：`base` / `containers` / `controls` / `data` / `dialogs` / `engine_forms` / `theme` / `widgets/`；
+  `ui_kit.py` 只做兼容门面，旧调用点不动；新增控件画廊 `tests/manual/gallery_ui.py`
+- 新增 `controllers/`（jobs / service / deploy / tasks / workflow）与 `state.py`；删除 `服务面板.py`，
+  服务与批量任务分别由 ServiceController / TaskController 接管；分层守卫 `tests/test_layering.py` 收紧
+- 依赖单向：主程序 → controllers / ui / 运行时 → 纯数据模块；三个包都不 import 业务装配代码
+
+### 应用图标
+- 新增 `assets/launcher-icon.svg`、`launcher.png`、`launcher.ico`（16/24/32/48/64/128/256）
+- `ui/branding.py`：源码与 PyInstaller 单文件两种路径都能定位图标；缺失或 Tk 不认时静默跳过
+- `VideoLauncher.spec`：`icon=` 设置 exe 图标，`datas` 把 ico 带进单文件包
+
+### 性能
+- 本机两次 13 轮冷进程采样（HEAD → 当前）：`import 运行时` +0.6~3.8ms；启动器完整 import +4~7ms；
+  建窗完成 +15~17ms（约 +3~3.5%）；模块数 194→218。相对服务启动 / 模型加载的秒级耗时可忽略
+
+### 验证
+- 145 个 launcher 用例、13 项 UI 冒烟、`verify_deploy` 15/15、VisualEnhancer 20 例全部通过
+- 截图内容区 `content bbox None`；`check_text.py` / `repo-kit` / `check_ps.ps1` 通过
+- PyInstaller 构建成功，打包 exe 启动正常、标题栏显示新图标
+
 ## v1.6.2 · 2026-10-30
 
 **修「恢复」撞名毁画布原件的隐患（问题 3/4）+ 日志默认落盘 + 体检脚本瘦身。**

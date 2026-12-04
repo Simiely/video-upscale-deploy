@@ -1,0 +1,256 @@
+# -*- coding: utf-8 -*-
+"""WorkflowController —— 工作流图的转换与推送。
+
+界面仍在主程序：选择/加载/备注由 UI 层负责；本控制器只管 /object_info、
+UI→API 转换缓存、预热与推送。依赖：运行时 / 标准库；不 import tkinter / ui。
+"""
+import copy
+import os
+
+import 运行时 as rt
+
+
+class WorkflowController:
+    def __init__(self, config, workflows, *, config_path, log, jobs, comfy_alive):
+        self.config = config
+        self.workflows = workflows
+        self.config_path = config_path
+        self.log = log
+        self.jobs = jobs
+        self.comfy_alive = comfy_alive
+        self.objinfo = None
+        self.api_cache = {}       # 文件名 → API 图（转换要 /object_info，别反复转）
+
+        self.local = {}           # 本次加载过的本地 .json：文件名 → 图
+        self.scanned = {}         # 工作流目录扫描结果：文件名 → 图（None = 还没读）
+        self.alias = dict(config.get("wf_alias") or {})   # 原名 → 备注名
+        self.loaded_api = None    # 当前选中的本地图
+        self.active_id = None     # 当前选中的内置方案 id
+        self.cur_src = None       # 当前选中的本地/扫描工作流原名
+
+    # ---------------------------------------------------------------- 选择 / 扫描
+    def names(self):
+        """下拉的显示名：内置方案 → 目录并入的 → 本次加载过的，别名覆盖原名。"""
+        names = [w["name"] for w in self.workflows]
+        names += list(self.local)
+        names += [n for n in self.scanned if n not in self.local]
+        return [self.alias.get(n, n) for n in names]
+
+    def alias_of(self, name):
+        return self.alias.get(name, name)
+
+    def active_wf(self):
+        return next((w for w in self.workflows if w["id"] == self.active_id), None)
+
+    def select(self, display):
+        """下拉选中：返回 (kind, wf, 原名, 图, 节点数)。
+
+        kind ∈ builtin / local / error / none；error 时节点数放错误文本。
+        """
+        orig = {v: k for k, v in self.alias.items()}.get(display, display)
+        wf = next((w for w in self.workflows if w["name"] == orig), None)
+        if wf:
+            self.loaded_api = None
+            self.active_id = wf["id"]
+            self.cur_src = None
+            return "builtin", wf, wf["name"], None, len(wf["steps"])
+        data = self.local.get(orig)
+        if data is None and orig in self.scanned:
+            data = self.scanned[orig]
+            if data is None:
+                data, err = rt.read_workflow(os.path.join(rt.workflows_dir(self.config), orig))
+                if err:
+                    return "error", None, orig, None, err
+                self.scanned[orig] = data
+        if data is None:
+            return "none", None, orig, None, 0
+        n = self.use_local(orig, data)
+        return "local", None, orig, data, n
+
+    def use_local(self, name, data):
+        """把一份本地图设为当前方案，返回节点数。"""
+        n = rt.api_node_count(data)
+        self.loaded_api = data
+        self.active_id = None
+        self.cur_src = name
+        return n
+
+    def load_path(self, path):
+        """读取用户选择的 .json 并设为当前方案。返回 (name, data, nodes, err)。"""
+        data, err = rt.read_workflow(path)
+        if err:
+            return None, None, 0, err
+        name = os.path.basename(path)
+        self.local[name] = data
+        n = self.use_local(name, data)
+        return name, data, n, ""
+
+    def scan(self):
+        """扫 ComfyUI 工作流目录，返回 (names, fresh, err)。"""
+        names, err = rt.scan_workflows(self.config)
+        if err:
+            return [], 0, err
+        self.scanned.update({n: None for n in names})
+        fresh = sum(1 for n in names if n not in self.local)
+        return names, fresh, ""
+
+    def data_for(self, name):
+        """取某个本地/扫描工作流的图（按需读盘）。返回 (data, err)。"""
+        data = self.local.get(name)
+        if data is None and name in self.scanned:
+            data = self.scanned[name]
+            if data is None:
+                data, err = rt.read_workflow(os.path.join(rt.workflows_dir(self.config), name))
+                if err:
+                    return None, err
+                self.scanned[name] = data
+        return data, ""
+
+    def set_alias(self, name, new):
+        """写备注并落盘；失败返回错误文本。"""
+        if new:
+            self.alias[name] = new
+        else:
+            self.alias.pop(name, None)
+        err = rt.save_config(self.config_path, {"wf_alias": self.alias})
+        if not err:
+            self.config["wf_alias"] = self.alias
+        return err
+
+
+    def clear_cache(self):
+        """「刷新」：ComfyUI 重启后插件可能变了，节点定义与转换结果都要重取。"""
+        self.objinfo = None
+        self.api_cache.clear()
+
+    def object_info(self, quiet=False):
+        """取 /object_info 节点定义（一次会话缓存一份；转换 UI 图的依据）。"""
+        if self.objinfo is not None:
+            return self.objinfo
+        if not quiet:
+            self.log("[工作流] 正在取节点定义（/object_info，几秒钟）…", "dim")
+        self.objinfo = rt.http_json(self.config["comfy_url"] + "/object_info", timeout=30)
+        if self.objinfo is None:
+            self.log("[工作流] 拿不到节点定义 —— ComfyUI 没在运行，UI 图暂时转换不了", "warn")
+        return self.objinfo
+
+    def ready_api(self, data, key):
+        """把当前选中的图备成可推送的 API 格式。
+
+        API 图原样深拷贝；UI 格式先转换 —— 转换结果按 key 缓存，同一条工作流只转一回。
+        返回 (图 or None, 原因)。
+        """
+        if not rt.is_ui_graph(data):
+            return copy.deepcopy(data), ""
+        if key and key in self.api_cache:
+            return copy.deepcopy(self.api_cache[key]), ""
+        defs = self.object_info()
+        if defs is None:
+            return None, "拿不到节点定义（ComfyUI 没在运行？转换 UI 图需要它）"
+        api, err = rt.ui_to_api(data, defs)
+        if err:
+            return None, err
+        if key:
+            self.api_cache[key] = api
+        self.log("[工作流] UI 图已转成 API 格式（%d 节点）" % len(api), "dim")
+        return copy.deepcopy(api), ""
+
+    def api_for(self, loaded_api, wf, video, key, prompt):
+        """备好这次要提交的图，返回 (图 or None, 说明 / 取不到的原因)。
+
+        两条来源，都先把图里的素材换成界面上选的输入：
+          * 用户「加载 .json」/ 目录并入的图优先（显式选择）；UI 格式先转换；
+          * 否则用内置方案绑定的图，顺带按方案覆盖参数、按素材音轨挑有声/无音轨版。
+        prompt 必须由主线程取好再传进来，后台线程不碰 Tk。
+        """
+        if loaded_api is not None:
+            api, why = self.ready_api(loaded_api, key)
+            if api is None:
+                return None, why
+        else:
+            if wf is None:
+                return None, "还没选方案；先在下拉里选一套，或点「加载 .json」"
+            path, why = rt.pick_api(self.config, wf, video)
+            if not path:
+                return None, why
+            api, err = rt.load_api(path)
+            if err:
+                return None, err
+            k = rt.apply_patch(api, wf.get("patch"))
+            if k:
+                pairs = ["%s.%s=%s" % (cls, key, val)
+                         for cls, over in (wf.get("patch") or {}).items()
+                         for key, val in over.items()]
+                self.log("[工作流] 按方案覆盖 %d 处参数（%s）" % (k, "、".join(pairs)), "dim")
+        n = rt.apply_input(api, video)
+        n2, warn = rt.apply_input_image(api, video, self.config)   # v1.2.15：I2V 类方案取首帧
+        if warn:
+            # 图里要图却给不出图（没选素材 / ffmpeg 抽帧失败）：推过去必然 400，
+            # 所以这里直接拦下，而不是带个不存在的占位图名去硬推。
+            return None, warn
+        if video and not n and not n2:
+            self.log("[工作流] 图里没有可替换的载入节点，沿用图内原路径", "dim")
+        if wf is not None:
+            # v1.2.21：内置方案才覆盖提示词；「加载 .json」进来的图保留原作者的提示词
+            n3 = rt.apply_prompt(api, prompt, rt.MM_PROMPT_DEFAULT)
+            if n3:
+                self.log("[工作流] 提示词已按 MiniMax 官方 I2VA 结构写入", "dim")
+        return api, why
+
+    def preheat(self, name, data):
+        """后台预热：把 UI 图提前转成 API 格式缓存起来，推送时就不用等。"""
+        if not rt.is_ui_graph(data) or name in self.api_cache:
+            return False
+        return self.jobs.submit("wf_preheat-%s" % name,
+                                lambda: self._preheat_worker(name, data, self.alias_of(name)))
+
+    def _preheat_worker(self, name, data, alias):
+        defs = self.object_info(quiet=True)
+        if defs is None:
+            return
+        api, err = rt.ui_to_api(data, defs)
+        if err:
+            self.log("[工作流] %s 暂时推不了：%s" % (alias, err), "warn")
+            return
+        self.api_cache[name] = api
+        self.log("[工作流] %s 已就绪（%d 节点，可直接推送）" % (alias, len(api)), "ok")
+
+    def push(self, to_queue, wf, name, video, prompt):
+        """把当前方案推给 ComfyUI（网络与文件读取全部在后台）。"""
+        if self.jobs.is_busy("wf_push"):
+            self.log("[工作流] 上一次推送还没结束，请稍候", "warn")
+            return False
+        # 选中状态在主线程快照，避免推送途中用户换图导致推错
+        loaded, key = self.loaded_api, self.cur_src
+        ok = self.jobs.submit(
+            "wf_push",
+            lambda: self._push_worker(to_queue, wf, name, video, loaded, key, prompt))
+        if not ok:
+            self.log("[工作流] 上一次推送还没结束，请稍候", "warn")
+        return ok
+
+    def _push_worker(self, to_queue, wf, name, video, loaded, key, prompt):
+        try:
+            if not self.comfy_alive():
+                self.log("[工作流] ComfyUI 未运行，先启动服务再%s"
+                         % ("入队" if to_queue else "推送"), "warn")
+                return
+            api, why = self.api_for(loaded, wf, video, key, prompt)
+            if api is None:
+                self.log("[工作流] 「%s」%s" % (name, why), "warn")
+                return
+            if why:
+                self.log("[工作流] %s" % why, "dim")
+            verb = "入队" if to_queue else "推送"
+            err = rt.http_post_json(self.config["comfy_url"] + "/prompt",
+                                    {"prompt": api, "client_id": "video-launcher"})
+            if err is None:
+                self.log("[工作流] 已%s「%s」→ ComfyUI" % (verb, name), "lw" if to_queue else "ok")
+            else:
+                self.log("[工作流] %s失败：%s" % (verb, err), "err")
+        except Exception as e:
+            self.log("[工作流] 推送异常：%r" % e, "err")
+
+    def load_canvas(self, name, wf, data):
+        """经桥接扩展把所选工作流载入 ComfyUI 画布（不执行）。"""
+        return rt.load_to_comfy(self.config, name, wf["id"] if wf else None, data)

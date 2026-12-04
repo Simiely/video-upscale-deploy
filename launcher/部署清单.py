@@ -26,7 +26,7 @@
 # w_seedvr2_fp8 / w_seedvr2_vae 两项目标大小由 hf-mirror API 于 2026-10-26 复核补全。
 # H3 四项的 hf / expect 由 hf-mirror tree API 逐文件实测（字节数取 API 原值，不是"整数 GB 估算"）。
 #
-# ★ 为什么分组（v1.2.26）：这个工具同时挂着四条工作流（Video2X / FlashVSR / SeedVR2 / MiniMax H3），
+# ★ 为什么分组（v1.2.26）：这个工具同时挂着三条工作流（FlashVSR / SeedVR2 / MiniMax H3），
 #   每条工作流要部署的东西不一样，用户只需要装自己会用的那条。所以按"公共 + 各工作流"组织，
 #   组内自洽、组间独立 —— 看起来才知道"这堆东西是给谁用的"。
 #
@@ -34,8 +34,7 @@
 
 GROUPS = (
     # (分组键, 卡片标题, 一句话说明)
-    ("common", "公共组件", "四条工作流都要用的底座与通用依赖"),
-    ("video2x", "Video2X", "方案一 · 独立超分工具（C++/Vulkan，不依赖 ComfyUI/CUDA）"),
+    ("common", "公共组件", "三条工作流都要用的底座与通用依赖"),
     ("flashvsr", "FlashVSR", "方案二 · 快速的视频超分（ComfyUI 节点 + 权重）"),
     ("seedvr2", "SeedVR2", "方案三 · 高质量视频修复/放大（ComfyUI 节点 + 权重）"),
     ("h3", "MiniMax H3", "方案四 · 文生视频 / 图生视频（ComfyUI 原生目录）"),
@@ -70,13 +69,6 @@ DEPLOY_ITEMS = (
     dict(key="workflows", group="common", name="工作流目录", root="comfy_dir",
          check=(), expect=None, restore="workflows", script="",
          desc="内置方案的 workflow json（从部署仓库 workflows/ 铺进 ComfyUI）"),
-
-    # ---------- 方案一：Video2X（独立目录） ----------
-    dict(key="video2x", group="video2x", name="Video2X", root=r"C:\AI\Video2X",
-         check=("video2x.exe",), expect=None,
-         size_hint="约 190 MB",   # 仅供显示：GitHub release 的 video2x-windows-amd64.zip（6.4.0 = 187.9 MB）
-         script="01-Video2X/安装Video2X.ps1", install_bytes=600 * 1024 * 1024,
-         desc="方案一引擎（k4yt3x/video2x 6.4.0，C++/Vulkan，不依赖 Python/CUDA）"),
 
     # ---------- 方案二：FlashVSR ----------
     dict(key="node_flashvsr", group="flashvsr", name="FlashVSR 节点", root="comfy_dir",
