@@ -30,7 +30,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 |---|---|---|
 | [FlashVSR/FlashVSR-放大2x-有声素材.json](FlashVSR/FlashVSR-放大2x-有声素材.json) | `tiny-long` / 2× / `tiled_vae` 开 | **有音轨**的素材，产物带原声 |
 | [FlashVSR/FlashVSR-放大2x-无音轨素材.json](FlashVSR/FlashVSR-放大2x-无音轨素材.json) | `tiny-long` / 2× / `tiled_vae` 开 | **无音轨**的素材（断开了音频连线）|
-| [FlashVSR/FlashVSR-长视频2x-自动分段.json](FlashVSR/FlashVSR-长视频2x-自动分段.json) | 单节点 `WBLongVideoUpscale`，cap 141 帧自动分段 + ffmpeg 无损拼接 | **长视频**（几十分钟级）；整段进内存会崩，这个按段跑 |
+| [FlashVSR/FlashVSR-长视频2x-自动分段.json](FlashVSR/FlashVSR-长视频2x-自动分段.json) | 单节点 `WBLongVideoUpscale`，cap 141 帧自动分段 + ffmpeg 无损拼接 | **长视频**（几十分钟级）；整段进内存会崩，这个按段跑。**启动器不能替换素材**（无标准载入节点、输入路径写在节点里），要在 ComfyUI 里改路径手动跑 |
 
 ### SeedVR2 · 目标分辨率型放大（指定短边像素，自动保持宽高比）
 
@@ -77,7 +77,8 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 原来那个 `API导出/` 目录已撤销：里面能用的档位都并进上面三个分类目录，
 **3 份 FlashVSR 是 `ui_to_api` 转换器的残次品**（`VHS_VideoCombine` 缺必填输入
 `images`，直接 POST /prompt 会被拒），另有 2 份与 1080p 标准档重叠 —— 这 5 份
-移到本地 `workflows/_弃用-工作流/`（已 gitignore），理由与依据见该目录的说明。
+已于 2026-12-04 删除（原在本地 `workflows/_弃用-工作流/`，gitignore 未入库），
+需要时从 git 历史或备份取回。
 
 ---
 
