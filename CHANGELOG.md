@@ -4,6 +4,12 @@
 
 ---
 
+## 仓库 · 2026-12-04 · 启动器 v1.7.9：修预检误伤 + VHS 老画布可推
+
+- `COMFY_AUTOGROW_V3` 动态槽（`values.a`）不再被判「缺必填 values」，MiniMax T2V/I2V 恢复可推
+- `widgets_values` 为字典的 VHS 老画布：部件值按名映射后仍补连线，`VHS_VideoCombine` 不再缺 `images`
+- 本机 26 份工作流逐份预检：24 PASS，仅长视频单节点方案按设计拦下；老画布实测推送 success（640×480）
+
 ## 仓库 · 2026-12-04 · 启动器 v1.7.8：推送前预检（把 400 变成可读提示）
 
 - 根因：`FlashVSR放大工作流-12G-画质优先.json` 等到 `VHS_VideoCombine` 缺 `images` 必填输入，ComfyUI 只回 400，界面看不出缺什么

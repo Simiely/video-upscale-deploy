@@ -154,9 +154,11 @@ class TestEngineFilter(unittest.TestCase):
 class TestPushGuards(unittest.TestCase):
     def _ctl(self):
         from controllers.workflow import WorkflowController
-        return WorkflowController({}, [], config_path="",
-                                  log=lambda *a, **k: None, jobs=None,
-                                  comfy_alive=lambda: False)
+        c = WorkflowController({}, [], config_path="",
+                               log=lambda *a, **k: None, jobs=None,
+                               comfy_alive=lambda: False)
+        c._object_info = lambda ttl=120: None   # 单测不碰真 ComfyUI
+        return c
 
     def test_文生视频类没有素材节点也放行(self):
         api = {"1": {"class_type": "SaveVideo", "inputs": {"filename_prefix": "x"}}}
@@ -197,6 +199,68 @@ class TestValidatePrompt(unittest.TestCase):
                "4": {"class_type": "SaveVideo",
                      "inputs": {"images": ["1", 0], "frame_rate": 24}}}
         self.assertEqual(rt.validate_prompt(api, self.INFO), [])
+
+    def test_V3动态槽带点连线不算缺必填(self):
+        info = {"ComfyMathExpression": {"input": {"required": {
+                    "expression": ["STRING", {}],
+                    "values": ["COMFY_AUTOGROW_V3", {}]}}},
+                "PrimitiveFloat": {"input": {"required": {"value": ["FLOAT", {}]}}}}
+        api = {"1": {"class_type": "ComfyMathExpression",
+                     "inputs": {"expression": "a + 1", "values.a": ["2", 0]}},
+               "2": {"class_type": "PrimitiveFloat", "inputs": {"value": 5}}}
+        self.assertEqual(rt.validate_prompt(api, info), [])
+
+    def test_V3动态槽没连线仍报缺(self):
+        info = {"ComfyMathExpression": {"input": {"required": {
+                    "expression": ["STRING", {}],
+                    "values": ["COMFY_AUTOGROW_V3", {}]}}}}
+        api = {"1": {"class_type": "ComfyMathExpression", "inputs": {"expression": "a + 1"}}}
+        self.assertTrue(any("缺必填输入 values" in s
+                            for s in rt.validate_prompt(api, info)))
+
+
+class TestUiOldVhsWidgets(unittest.TestCase):
+    """VHS 老画布的 widgets_values 是 {名字: 值}：值按名映射，连线不能丢。"""
+
+    INFO = {
+        "VHS_LoadVideoPath": {
+            "input": {"required": {"video": ["STRING", {}]}},
+            "output": ["IMAGE", "INT", "AUDIO", "VHS_VIDEOINFO"]},
+        "VHS_VideoCombine": {
+            "input": {"required": {"images": ["IMAGE", {}],
+                                   "frame_rate": ["FLOAT", {}],
+                                   "filename_prefix": ["STRING", {}]}},
+            "output": ["VHS_FILENAMES"]},
+    }
+
+    def _ui(self):
+        return {
+            "nodes": [
+                {"id": 1, "type": "VHS_LoadVideoPath", "mode": 0,
+                 "inputs": [{"name": "video", "type": "STRING", "link": None}],
+                 "outputs": [{"name": "IMAGE", "type": "IMAGE", "links": [6]},
+                             {"name": "frame_count", "type": "INT", "links": None},
+                             {"name": "audio", "type": "AUDIO", "links": None},
+                             {"name": "video_info", "type": "VHS_VIDEOINFO", "links": None}],
+                 "widgets_values": {"video": "D:/in.mp4"}},
+                {"id": 4, "type": "VHS_VideoCombine", "mode": 0,
+                 "inputs": [{"name": "images", "type": "IMAGE", "link": 6}],
+                 "outputs": [{"name": "Filenames", "type": "VHS_FILENAMES", "links": None}],
+                 "widgets_values": {"frame_rate": 24, "filename_prefix": "out"}},
+            ],
+            "links": [[6, 1, 0, 4, 0, "IMAGE"]],
+        }
+
+    def test_字典部件值照名映射(self):
+        api, err = rt.ui_to_api(self._ui(), self.INFO)
+        self.assertEqual(err, "")
+        self.assertEqual(api["1"]["inputs"]["video"], "D:/in.mp4")
+        self.assertEqual(api["4"]["inputs"]["filename_prefix"], "out")
+
+    def test_字典部件值不吞连线(self):
+        api, err = rt.ui_to_api(self._ui(), self.INFO)
+        self.assertEqual(err, "")
+        self.assertEqual(api["4"]["inputs"]["images"], ["1", 0])
 
 
 class TestApplyOutputDir(unittest.TestCase):

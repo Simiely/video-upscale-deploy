@@ -2,6 +2,24 @@
 
 本文件记录本项目的版本变更。格式：版本号 + 日期 + 变更分类。
 
+## v1.7.9 · 2026-12-04
+
+**修 v1.7.8 预检的两处误伤，并让 VHS 老画布真正能推。**
+
+### 修复
+- V3 动态槽误判：`COMFY_AUTOGROW_V3`（ComfyMathExpression 的 `values`）没有逐槽定义，
+  连线以 `values.a` 下发。预检只认扁平键，会把能跑的 MiniMax T2V/I2V 判成
+  「缺必填 values」——现在带点同名前缀即视为已给
+- VHS 老画布丢连线：`widgets_values` 是 `{名字: 值}` 的老序列化图，转换时按名映射
+  部件值后直接返回，`images` / `video_info` 这类连线全丢（`VHS_VideoCombine`
+  缺 `images` → 400）。现在部件值按名映射、连线照写且优先
+
+### 实测（真实 ComfyUI，本机工作流目录 26 份逐份预检）
+- 24 份 PASS；仅 `FlashVSR-长视频2x-自动分段`（单节点，无保存节点）按设计拦下
+- 真实推送老序列化 `FlashVSR-放大2x-提速.json`：入队 success，产物 640×480 h264
+- MiniMax T2V/I2V（画布与 `[API]` 两份）预检 PASS
+- 新增 4 例单测（V3 动态槽 2 + 老画布字典部件 2）
+
 ## v1.7.8 · 2026-12-04
 
 **推送前按 `/object_info` 预检，把 ComfyUI 的 400 变成能照做的提示。**
