@@ -155,10 +155,11 @@ def apply_input(api, video, file_name=None):
 def apply_defaults(api, info):
     """给缺失的**必填**输入补 object_info 里的 default。返回补了多少处。
 
-    前端保存 API 图时会把所有部件值都写进去；手写/旧版导出的图常漏掉后来新增的
-    输入（典型：WBLongVideoUpscale 加了 keep_segments），服务端不做默认值兜底，
-    直接 400。这里按节点定义补齐，等价于"用当前前端打开再保存一次"。
-    连线类必填（IMAGE 等）没有 default，补不了，交给 validate_prompt 报。
+    服务端只认 API 图里实际给出的输入：必填项缺一个就 400（execution.py 的
+    `required_input_missing`，不看 default）。手写或早期导出的图常漏项（实测：
+    部署的 `[API] FlashVSR-长视频2x-自动分段.json` 缺 `keep_segments`，原样提交
+    返回 400 details=keep_segments），这里按 object_info 的 default 补齐。
+    连线类必填没有 default，补不了，交给 validate_prompt 报。
     """
     n = 0
     for node in api.values():
