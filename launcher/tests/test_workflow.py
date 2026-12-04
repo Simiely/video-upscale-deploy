@@ -75,6 +75,35 @@ class TestApplyPatch(unittest.TestCase):
         self.assertEqual(rt.apply_patch(api, None), 0)
 
 
+class TestApplyKeys(unittest.TestCase):
+    def test_按键名覆盖并跳过连线(self):
+        api = {"1": {"class_type": "FlashVSRNode",
+                    "inputs": {"scale": 2, "link": ["2", 0]}},
+               "2": {"class_type": "NoScale", "inputs": {"x": 1}}}
+        self.assertEqual(rt.apply_keys(api, {"scale": 4, "link": 9}), 1)
+        self.assertEqual(api["1"]["inputs"]["scale"], 4)
+        self.assertEqual(api["1"]["inputs"]["link"], ["2", 0])   # 连线不动
+        self.assertEqual(api["2"]["inputs"], {"x": 1})
+
+    def test_跟随全部参数(self):
+        api = {"1": {"class_type": "FlashVSRNode", "inputs": {"scale": 2}}}
+        self.assertEqual(rt.apply_keys(api, {}), 0)
+        self.assertEqual(api["1"]["inputs"]["scale"], 2)
+
+
+class TestApplyOutputDir(unittest.TestCase):
+    def test_换目录保留文件名(self):
+        api = {"1": {"class_type": "SaveVideo",
+                    "inputs": {"filename_prefix": "video/out_00001"}}}
+        self.assertEqual(rt.apply_output_dir(api, "upscaled"), 1)
+        self.assertEqual(api["1"]["inputs"]["filename_prefix"], "upscaled/out_00001")
+
+    def test_留空不改(self):
+        api = {"1": {"class_type": "SaveVideo", "inputs": {"filename_prefix": "a/b"}}}
+        self.assertEqual(rt.apply_output_dir(api, "  "), 0)
+        self.assertEqual(api["1"]["inputs"]["filename_prefix"], "a/b")
+
+
 class TestApplyInputImage(unittest.TestCase):
     def test_图里没有LoadImage就原样返回(self):
         api = {"1": {"class_type": "VHS_LoadVideoPath", "inputs": {}}}

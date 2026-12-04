@@ -196,6 +196,45 @@ def apply_patch(api, patch):
     return n
 
 
+def apply_keys(api, overrides):
+    """按**输入键名**覆盖参数（如所有带 scale 的节点）。返回改动节点数。
+
+    只改真实存在的标量输入；值为 list 的是连线（[节点id, 槽位]），动它会断图。
+    """
+    overrides = overrides or {}
+    n = 0
+    for node in api.values():
+        if not isinstance(node, dict):
+            continue
+        ins = node.get("inputs")
+        if not isinstance(ins, dict):
+            continue
+        hit = {k: v for k, v in overrides.items()
+               if k in ins and not isinstance(ins[k], list)}
+        if hit:
+            ins.update(hit)
+            n += 1
+    return n
+
+
+def apply_output_dir(api, sub):
+    """把保存节点的 filename_prefix 前缀换成 sub，保留原来的文件名部分。"""
+    sub = (sub or "").strip().strip("/\\")
+    if not sub:
+        return 0
+    n = 0
+    for node in api.values():
+        ins = node.get("inputs") if isinstance(node, dict) else None
+        if not isinstance(ins, dict):
+            continue
+        p = ins.get("filename_prefix")
+        if isinstance(p, str) and p:
+            tail = p.replace("\\", "/").split("/")[-1]
+            ins["filename_prefix"] = "%s/%s" % (sub, tail)
+            n += 1
+    return n
+
+
 def api_node_count(api):
     """数一份图里的节点数。
 

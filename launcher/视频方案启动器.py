@@ -25,7 +25,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 
 import ui_kit
-from ui import branding, engine_forms
+from ui import branding, dialogs, engine_forms
 import 运行时 as rt
 import 部署清单 as dl
 import 部署下载 as dw
@@ -45,7 +45,7 @@ from ui_kit import (
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.7.1"                                  # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.7.2"                                  # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -181,6 +181,8 @@ class App(部署卡.部署卡):
             set_task_ui=self._set_task_ui,
         )
         self._closing = False
+        # 高级参数（弹窗）：跟随 = 不改工作流 JSON；key 顺序和默认值见 open_adv_*
+        self.adv = {"scale": "跟随", "res": "跟随", "out": ""}
         self.service = ServiceController(
             CONFIG,
             log=self.log,
@@ -524,18 +526,40 @@ class App(部署卡.部署卡):
                                 alias=self.workflow.alias_of(name))
         self.log("[工作流] 备注已保存：%s → %s" % (name, new or "（已清除）"), "ok")
 
-    def _push_wf(self, to_queue):
+    def _push_wf(self, to_queue, overrides=None, out_dir=""):
         """把当前方案推给 ComfyUI（网络与文件读取全部在 WorkflowController 后台跑）。
 
         v1.2.11 起内置方案也能推：方案没带 API 图时，从部署脚本目录里读它绑定的那份图
         （见 运行时.pick_api），再把图里的素材换成界面上选的输入。
+        v1.7.2 起支持「高级」改写：overrides 按键名覆盖参数，out_dir 换输出子目录。
         """
         # 先在主线程取完控件值，后台线程不再碰 Tk 变量
         wf = self.workflow.active_wf()
         name = wf["name"] if wf else (self.wf_dd.value or "未选择")
         video = self.in_var.get().strip() if getattr(self, "in_var", None) else ""
         prompt = self._mm_prompt_text()
-        self.workflow.push(to_queue, wf, name, video, prompt)
+        self.workflow.push(to_queue, wf, name, video, prompt, overrides, out_dir)
+
+    def _adv_out(self):
+        return (self.adv or {}).get("out", "")
+
+    def open_adv_flashvsr(self):
+        res = dialogs.ask_advanced(
+            self.root, "FlashVSR 高级参数",
+            [("放大倍数（写回图里的 scale）", ["跟随", "2x", "3x", "4x"],
+              self.adv.get("scale", "跟随"))],
+            self.adv.get("out", ""), ENG["flashvsr"]["color"])
+        if res is not None:
+            self.adv["scale"], self.adv["out"] = res
+
+    def open_adv_seedvr2(self):
+        res = dialogs.ask_advanced(
+            self.root, "SeedVR2 高级参数",
+            [("目标短边（写回图里的 resolution）", ["跟随", "720", "1080", "1440"],
+              self.adv.get("res", "跟随"))],
+            self.adv.get("out", ""), ENG["seedvr2"]["color"])
+        if res is not None:
+            self.adv["res"], self.adv["out"] = res
 
     def _load_canvas(self):
         """「加载到画布」（v1.2.17）：经桥接扩展把所选工作流载入 ComfyUI 画布（不执行）。
@@ -593,17 +617,16 @@ class App(部署卡.部署卡):
         if key == "flashvsr":
             form = engine_forms.build_flashvsr(b, meta, self)
             self.card_wf = form["wf"]
-            self.fv_mode, self.fv_scale = form["mode"], form["scale"]
-            self.fv_fmt, self.fv_auto = form["fmt"], form["auto"]
+            self._adv_btn = form["adv"]
             self._run_btn = form["run"]
         elif key == "seedvr2":
             form = engine_forms.build_seedvr2(b, meta, self)
             self.card_wf = form["wf"]
-            self.sv_prof, self.sv_res = form["prof"], form["res"]
-            self.sv_over = form["over"]
+            self._adv_btn = form["adv"]
             self._run_btn = form["run"]
         else:
             self.card_wf = None
+            self._adv_btn = None
             form = engine_forms.build_minimax(
                 b, meta, self,
                 prompt_cache=getattr(self, "_mm_prompt_cache", ""),
@@ -926,35 +949,32 @@ class App(部署卡.部署卡):
         p = self._get_input("FlashVSR")
         if not p:
             return
+        scale_txt = self.adv.get("scale", "跟随")
         if self._workflow_selected():
-            # v1.7.1：选了工作流就按图跑，倍数/编码由 JSON 决定，批量参数不参与
+            # v1.7.2：选了工作流就按图跑；高级里选了具体倍数才改写图里的 scale
+            ov = {} if scale_txt == "跟随" else {"scale": int(scale_txt.rstrip("x"))}
             self.log("[工作流] 按选中的工作流推送（未走批量脚本）", "dim")
-            self._push_wf(False)
+            self._push_wf(False, ov, self._adv_out())
             return
-        mode = {"通用 · 动画": "tiny", "长视频": "tiny-long", "完整质量": "full"}.get(
-            self.fv_mode.value, "tiny")
-        scale = (self.fv_scale.value or "2x").rstrip("x")
-        args = ["-InputPath", p, "-Mode", mode, "-Scale", scale,
-                "-Format", self.fv_fmt.value or "video/h264-mp4"]
-        if self.fv_auto.get():
-            args.append("-AutoStart")
-        self.tasks.run_ps("FlashVSR 放大（%s / %sx）" % (self.fv_mode.value, scale),
+        scale = "2" if scale_txt == "跟随" else scale_txt.rstrip("x")
+        args = ["-InputPath", p, "-Mode", "tiny", "-Scale", scale,
+                "-Format", "video/h264-mp4", "-AutoStart"]
+        self.tasks.run_ps("FlashVSR 放大（tiny / %sx）" % scale,
                           engine_ps("02-FlashVSR"), args)
 
     def run_seedvr2(self):
         p = self._get_input("SeedVR2")
         if not p:
             return
+        res_txt = self.adv.get("res", "跟随")
         if self._workflow_selected():
+            ov = {} if res_txt == "跟随" else {"resolution": int(res_txt)}
             self.log("[工作流] 按选中的工作流推送（未走批量脚本）", "dim")
-            self._push_wf(False)
+            self._push_wf(False, ov, self._adv_out())
             return
-        prof = {"标准 · 12g": "12g", "平衡 · 16g": "16g", "极致 · 24g": "24g"}.get(
-            self.sv_prof.value, "16g")
-        args = ["-InputPath", p, "-Profile", prof, "-Resolution", self.sv_res.value or "1080"]
-        if self.sv_over.get():
-            args.append("-Overwrite")
-        self.tasks.run_ps("SeedVR2 放大（%s 档 / 短边 %s）" % (prof, self.sv_res.value),
+        res = "1080" if res_txt == "跟随" else res_txt
+        args = ["-InputPath", p, "-Profile", "16g", "-Resolution", res]
+        self.tasks.run_ps("SeedVR2 放大（16g 档 / 短边 %s）" % res,
                           engine_ps("03-SeedVR2"), args)
 
     # ================================================================ 后台探测

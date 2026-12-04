@@ -4,6 +4,14 @@
 
 ---
 
+## 仓库 · 2026-12-04 · 启动器 v1.7.2：「高级」改写工作流参数
+
+- 高级不再暴露批量脚本的模式 / 编码 / 档位，改为直接改写工作流 JSON 的关键输入：
+  FlashVSR `scale`、SeedVR2 `resolution`，外加输出子目录（`filename_prefix` 前缀）
+- 所有项默认「跟随」，手动改才覆盖；留空 / 跟随完全不碰原图
+- 新增 `工作流.apply_keys()` / `apply_output_dir()`，`push()` 支持 `overrides` / `out_dir`
+- 验收：unittest 全过、`smoke_ui` 全过、打包后 `smoke_exe` PASS（窗口 v1.7.2）
+
 ## 仓库 · 2026-12-04 · 启动器 v1.7.1：引擎卡「工作流优先」
 
 - FlashVSR / SeedVR2 卡片顶部新增**工作流下拉**，与右栏共用同一份清单

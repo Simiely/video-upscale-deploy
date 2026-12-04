@@ -94,9 +94,9 @@ def main():
     # 4) 三张引擎表单都能建（拆 engine_forms 后宿主协议要接全）
     app._select_nav("seedvr2", scroll=False)
     root.update_idletasks()
-    check(getattr(app, "sv_prof", None) is not None and app.sv_prof.value == "平衡 · 16g"
-          and app.sv_res.value == "1080" and app.sv_over.get() is False,
-          "SeedVR2 表单默认值正确")
+    check(app.adv.get("res") == "跟随" and app.adv.get("out") == ""
+          and app.card_wf is not None and app._adv_btn is not None,
+          "SeedVR2 表单默认值正确（工作流优先 / 高级默认跟随）")
 
     app._select_nav("minimax", scroll=False)
     root.update_idletasks()
@@ -105,8 +105,9 @@ def main():
     app.mm_prompt.insert("end", " 冒烟提示词")
     app._select_nav("flashvsr", scroll=False)
     root.update_idletasks()
-    check(app.fv_mode.value == "通用 · 动画" and app.fv_scale.value == "2x"
-          and app.fv_auto.get() is True, "FlashVSR 表单默认值正确")
+    check(app.adv.get("scale") == "跟随" and app.adv.get("out") == ""
+          and app.card_wf is not None and app._adv_btn is not None,
+          "FlashVSR 表单默认值正确（工作流优先 / 高级默认跟随）")
     app._select_nav("minimax", scroll=False)
     root.update_idletasks()
     check("冒烟提示词" in app._mm_prompt_text(), "切走再切回不丢提示词")

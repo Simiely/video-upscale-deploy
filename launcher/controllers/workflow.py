@@ -215,8 +215,12 @@ class WorkflowController:
         self.api_cache[name] = api
         self.log("[工作流] %s 已就绪（%d 节点，可直接推送）" % (alias, len(api)), "ok")
 
-    def push(self, to_queue, wf, name, video, prompt):
-        """把当前方案推给 ComfyUI（网络与文件读取全部在后台）。"""
+    def push(self, to_queue, wf, name, video, prompt, overrides=None, out_dir=""):
+        """把当前方案推给 ComfyUI（网络与文件读取全部在后台）。
+
+        overrides / out_dir 是引擎卡「高级」里的改写（scale / resolution / 输出子目录），
+        为空表示完全跟随工作流 JSON。
+        """
         if self.jobs.is_busy("wf_push"):
             self.log("[工作流] 上一次推送还没结束，请稍候", "warn")
             return False
@@ -224,12 +228,14 @@ class WorkflowController:
         loaded, key = self.loaded_api, self.cur_src
         ok = self.jobs.submit(
             "wf_push",
-            lambda: self._push_worker(to_queue, wf, name, video, loaded, key, prompt))
+            lambda: self._push_worker(to_queue, wf, name, video, loaded, key, prompt,
+                                      overrides, out_dir))
         if not ok:
             self.log("[工作流] 上一次推送还没结束，请稍候", "warn")
         return ok
 
-    def _push_worker(self, to_queue, wf, name, video, loaded, key, prompt):
+    def _push_worker(self, to_queue, wf, name, video, loaded, key, prompt,
+                     overrides=None, out_dir=""):
         try:
             if not self.comfy_alive():
                 self.log("[工作流] ComfyUI 未运行，先启动服务再%s"
@@ -241,6 +247,13 @@ class WorkflowController:
                 return
             if why:
                 self.log("[工作流] %s" % why, "dim")
+            k = rt.apply_keys(api, overrides)
+            if k:
+                pairs = "、".join("%s=%s" % (kk, vv) for kk, vv in (overrides or {}).items())
+                self.log("[工作流] 高级设置改写 %d 个节点（%s）" % (k, pairs), "dim")
+            d = rt.apply_output_dir(api, out_dir)
+            if d:
+                self.log("[工作流] 输出子目录 → %s（%d 个保存节点）" % (out_dir, d), "dim")
             verb = "入队" if to_queue else "推送"
             err = rt.http_post_json(self.config["comfy_url"] + "/prompt",
                                     {"prompt": api, "client_id": "video-launcher"})
