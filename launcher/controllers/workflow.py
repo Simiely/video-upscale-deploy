@@ -182,14 +182,24 @@ class WorkflowController:
                          for cls, over in (wf.get("patch") or {}).items()
                          for key, val in over.items()]
                 self.log("[工作流] 按方案覆盖 %d 处参数（%s）" % (k, "、".join(pairs)), "dim")
-        n = rt.apply_input(api, video)
+        file_name = None
+        if video and any(isinstance(x, dict) and x.get("class_type") in rt.API_FILE_INPUTS
+                         for x in api.values()):
+            file_name, err = rt.stage_video(self.config, video)
+            if err:
+                return None, err
+            self.log("[工作流] 素材已放进 ComfyUI input：%s" % file_name, "dim")
+        n = rt.apply_input(api, video, file_name)
         n2, warn = rt.apply_input_image(api, video, self.config)   # v1.2.15：I2V 类方案取首帧
         if warn:
             # 图里要图却给不出图（没选素材 / ffmpeg 抽帧失败）：推过去必然 400，
             # 所以这里直接拦下，而不是带个不存在的占位图名去硬推。
             return None, warn
         if video and not n and not n2:
-            self.log("[工作流] 图里没有可替换的载入节点，沿用图内原路径", "dim")
+            # 以前这里是"沿用图内原路径"硬推 —— 结果拿示例素材跑一遍，日志还显示成功，
+            # 实际根本不是你的片子。宁可直接拦下并说清支持哪几类载入节点。
+            return None, ("图里找不到可替换的素材节点（支持 VHS_LoadVideoPath / "
+                          "LoadVideoPath / LoadVideo / LoadImage）；这份图可能把示例素材写死了")
         if wf is not None:
             # v1.2.21：内置方案才覆盖提示词；「加载 .json」进来的图保留原作者的提示词
             n3 = rt.apply_prompt(api, prompt, rt.MM_PROMPT_DEFAULT)

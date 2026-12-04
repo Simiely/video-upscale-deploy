@@ -29,6 +29,8 @@ from 桥接资源 import BRIDGE_INIT, BRIDGE_JS, WF_UI_SOURCES, build_i2v_ui
 #                            所以这里只收"吃完整路径"的那两类；详见 DEVELOPMENT）
 API_INPUTS = (("VHS_LoadVideoPath", "video"), ("LoadVideoPath", "video"))
 _API_INPUT_CLS = dict(API_INPUTS)
+# 原生 LoadVideo 只认 ComfyUI input 下的**文件名**，推之前要把素材放进去
+API_FILE_INPUTS = {"LoadVideo": "file"}
 
 
 def api_dir(cfg):
@@ -120,17 +122,55 @@ def read_workflow(path):
     return data, ""
 
 
-def apply_input(api, video):
-    """把图里"载入视频"节点的素材换成 video。返回改动的节点数（0 = 图里没有这类节点）。"""
+def apply_input(api, video, file_name=None):
+    """把图里"载入视频"节点的素材换成 video。返回改动的节点数（0 = 图里没有这类节点）。
+
+    file_name 是给原生 LoadVideo 用的（只认 input 目录下的文件名），由 stage_video 备好。
+    """
     v = str(video or "").strip().strip('"')
     if not v:
         return 0
     n = 0
     for node in api.values():
-        if isinstance(node, dict) and node.get("class_type") in _API_INPUT_CLS:
-            node.setdefault("inputs", {})[_API_INPUT_CLS[node["class_type"]]] = v
+        if not isinstance(node, dict):
+            continue
+        cls = node.get("class_type")
+        if cls in _API_INPUT_CLS:
+            node.setdefault("inputs", {})[_API_INPUT_CLS[cls]] = v
+            n += 1
+        elif cls in API_FILE_INPUTS:
+            node.setdefault("inputs", {})[API_FILE_INPUTS[cls]] = (
+                file_name or os.path.basename(v))
             n += 1
     return n
+
+
+def stage_video(cfg, video):
+    """把素材放进 ComfyUI/input（原生 LoadVideo 的取片语义）。返回 (文件名, 错误)。
+
+    同盘优先硬链接（瞬间、不占额外空间），跨盘才复制；同名同大小视为已就位。
+    """
+    src = str(video or "").strip().strip('"')
+    if not os.path.isfile(src):
+        return None, "素材不存在：%s" % src
+    indir = os.path.join(str((cfg or {}).get("comfy_dir", "") or ""), "input")
+    name = os.path.basename(src)
+    dst = os.path.join(indir, name)
+    if os.path.abspath(src) == os.path.abspath(dst):
+        return name, ""
+    try:
+        os.makedirs(indir, exist_ok=True)
+        if os.path.exists(dst):
+            if os.path.getsize(dst) == os.path.getsize(src):
+                return name, ""
+            os.remove(dst)
+        try:
+            os.link(src, dst)
+        except OSError:
+            shutil.copy2(src, dst)
+    except Exception as e:
+        return None, "放不进 ComfyUI input 目录：%r" % e
+    return name, ""
 
 
 def extract_first_frame(cfg, video):

@@ -91,6 +91,34 @@ class TestApplyKeys(unittest.TestCase):
         self.assertEqual(api["1"]["inputs"]["scale"], 2)
 
 
+class TestLoadVideoInput(unittest.TestCase):
+    def test_原生LoadVideo只填文件名(self):
+        api = {"1": {"class_type": "LoadVideo", "inputs": {"file": "old.mp4"}}}
+        self.assertEqual(rt.apply_input(api, r"D:\clips\new.mp4", "new.mp4"), 1)
+        self.assertEqual(api["1"]["inputs"]["file"], "new.mp4")
+
+    def test_没给文件名时退回basename(self):
+        api = {"1": {"class_type": "LoadVideo", "inputs": {}}}
+        rt.apply_input(api, r"D:\clips\new.mp4")
+        self.assertEqual(api["1"]["inputs"]["file"], "new.mp4")
+
+    def test_stage_video放进input且可重入(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "a.mp4")
+            with open(src, "wb") as f:
+                f.write(b"x" * 8)
+            cfg = {"comfy_dir": os.path.join(d, "comfy")}
+            self.assertEqual(rt.stage_video(cfg, src), ("a.mp4", ""))
+            self.assertTrue(os.path.isfile(
+                os.path.join(cfg["comfy_dir"], "input", "a.mp4")))
+            self.assertEqual(rt.stage_video(cfg, src), ("a.mp4", ""))   # 已就位不重复拷
+
+    def test_stage_video素材不存在(self):
+        name, err = rt.stage_video({"comfy_dir": "X"}, r"Z:\nope.mp4")
+        self.assertIsNone(name)
+        self.assertIn("素材不存在", err)
+
+
 class TestApplyOutputDir(unittest.TestCase):
     def test_换目录保留文件名(self):
         api = {"1": {"class_type": "SaveVideo",
