@@ -7,14 +7,16 @@
 **长视频单节点方案真正可推：默认值补齐 + 输出节点识别 + 素材绑定。**
 
 ### 修复
-- 服务端不给必填输入兜底：旧 API 图缺后来新增的 `keep_segments`（WBLongVideoUpscale）
-  直接 400。新增 `apply_defaults()`，推送前按 object_info 的 `default` 补齐，等价于
-  用当前前端重存一次；连线类必填没有默认值，仍由 `validate_prompt` 点名
+- 服务端不补必填输入：旧 API 图缺 `keep_segments`（WBLongVideoUpscale）直接 400。
+  新增 `apply_defaults()`，推送前按 object_info 的 `default` 补齐；连线类必填没有
+  默认值，仍由 `validate_prompt` 点名
 - 「有没有保存节点」不再只认 4 个硬编码类：object_info 标 `output_node` 的第三方节点
   （WBLongVideoUpscale 自己写成品）同样放行
 - `WBLongVideoUpscale.video` 加入素材替换表，长视频方案直接用界面选的视频
 
 ### 实测（真实 ComfyUI）
+- A/B 对照：同一份旧图原样提交 → **HTTP 400**（`details=keep_segments`）；经启动器
+  补默认值后 → **HTTP 200 + success**
 - UI 画布与部署的 `[API]` 旧图都预检 PASS（各补 1 处默认值）
 - 真实推送 `[API] FlashVSR-长视频2x-自动分段.json`：success，成品
   `e2e-test-2s_upscaled_x2.mp4` 250 KB，ffprobe **h264 640×480**

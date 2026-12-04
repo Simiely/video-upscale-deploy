@@ -250,7 +250,7 @@ class WorkflowController:
         if info:
             k = rt.apply_defaults(api, info)
             if k:
-                self.log("[工作流] 按节点定义补齐 %d 处缺失输入（旧图没带新加的必填项）" % k,
+                self.log("[工作流] 按节点定义补齐 %d 处缺失输入（旧图没带这个必填项）" % k,
                          "dim")
             issues = rt.validate_prompt(api, info)
             if issues:
