@@ -61,6 +61,13 @@ class WorkflowController:
     def active_wf(self):
         return next((w for w in self.workflows if w["id"] == self.active_id), None)
 
+    def current_display(self):
+        """当前选中项在下拉里的显示名（切引擎重建卡片时用来恢复选中）。"""
+        wf = self.active_wf()
+        if wf:
+            return self.alias_of(wf["name"])
+        return self.alias_of(self.cur_src) if self.cur_src else ""
+
     def select(self, display):
         """下拉选中：返回 (kind, wf, 原名, 图, 节点数)。
 

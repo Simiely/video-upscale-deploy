@@ -13,14 +13,13 @@ Python GUI，管理本地三套视频 AI 方案。定位是**管理台**：自�
   - `提示词.py` / `部署清单.py` / `部署下载.py` / `部署卡.py` —— 提示词、部署清单 / 下载与部署卡
   - `assets/` —— 应用图标（`launcher-icon.svg` / `launcher.png` / `launcher.ico`）
   - `verify_deploy.py` —— 清单逻辑自检，**不参与打包**
-- 界面：深色 Fluent **三栏控制台**，蓝本为分支 `ui-redesign` 的 `redesign/video_launcher_sidebar.html`
-- **三栏分工（v1.2.5 收敛后的稳定形态）**：整体是 **2×3 网格**——上排左 / 中 / 右三栏，下排一整条运行日志（`columnspan=2`，横跨中栏 + 右栏）
+- 界面：深色 Fluent **两栏控制台**，蓝本为分支 `ui-redesign` 的 `redesign/video_launcher_sidebar.html`
+- **两栏分工（v1.8.1）**：整体是 **2×2 网格**——上排左 / 中两栏，下排一整条运行日志（只在中栏下）
   - **左栏**（跨两行、通高）＝导航（三个引擎，NavItem）+ **设置常驻**（每项两行：标签行右侧挂「打开」「修改」，值行自动换行且本身也可点改；未就绪整条转琥珀并写明原因）。左栏是"导航 + 常驻信息"，不承载会切换的内容
-  - **中栏**（上排）＝滚动舞台，只放**引擎参数卡**（单卡，无小标题、无切换按钮）。引擎切换只有左导航一个入口
-  - **右栏**（上排）＝自上而下 **服务卡 → 工作流卡**，都常显不滚动
-  - **下排**＝**运行日志卡**（含进度条），横跨中栏 + 右栏
-- 什么地方放什么（v1.2.3 定的规矩）：**常显区不进导航项**；"点一下就换掉中栏内容"的才是导航项。所以服务卡 / 工作流卡 / 设置都不是导航项
-- **上排高度＝内容实测，剩余全给日志**（v1.2.5）：上排**不给 weight**，由 `_sync_top_height()` 用 `winfo_reqheight()` 实测后写回 `rowconfigure(0, minsize=...)`；下排 `weight=1` 吃掉所有剩余高度。**只在内容变化时调用**（切引擎 / 选工作流 / 下拉展开收起），不能在 `<Configure>` 里无条件调，否则会跟 `<Configure>` 形成布局回环
+  - **中栏**（上排）＝服务卡（顶部，恒定）+ 滚动舞台里的**引擎参数卡**（单卡；工作流下拉与状态行就在卡里）。引擎切换只有左导航一个入口
+  - **下排**＝**运行日志卡**（含进度条），只在中栏下方
+- 什么地方放什么（v1.2.3 定的规矩）：**常显区不进导航项**；"点一下就换掉中栏内容"的才是导航项。所以服务卡 / 设置都不是导航项
+- **上排高度＝内容实测，剩余全给日志**（v1.2.5）：上排**不给 weight**，由 `_sync_top_height()` 用 `winfo_reqheight()` 实测后写回 `rowconfigure(0, minsize=...)`；下排 `weight=1` 吃掉所有剩余高度。**只在内容变化时调用**（切引擎），不能在 `<Configure>` 里无条件调，否则会跟 `<Configure>` 形成布局回环
 - **窗口尺寸**（v1.2.5）：1260×960、`minsize` 1040×940，且用 `min(设计值, 屏幕可用区)` 夹住 —— 高分屏下 `S()` 会放大（125% 时 `S(900)=1125`），不夹的话 1080p 屏上窗口底部（运行日志）会被顶到屏幕外。**改动行/列结构后必须重算需求高度**，否则下排会把上排挤到截断
 - 入口：`main()` → `install_crash_log()` → `ui_kit.init_scaling()` → `App(root)` → `watch_tk_errors(root)` → `root.mainloop()`
 - 配置：模块级 `CONFIG` 字典 + 可选同目录 `启动器配置.json` 覆盖
@@ -32,26 +31,25 @@ Python GUI，管理本地三套视频 AI 方案。定位是**管理台**：自�
 main()
  ├─ install_crash_log() / watch_tk_errors(root)   异常兜底落盘（GUI 程序没有 stderr）
  └─ App(root)
-     ├─ _build_ui()            2×3 网格：上排三栏 + 下排日志（columnspan=2）
+     ├─ _build_ui()            2×2 网格：上排两栏 + 下排日志
      │   ├─ _build_sidebar()   左栏（rowspan=2，通高）：导航（NavItem：三个引擎）+ _build_settings_section()
-     │   ├─ _build_center()    中栏（上排）：滚动舞台 → _build_engine_area()（引擎单卡）
-     │   ├─ _build_right()     右栏（上排）：服务卡 → 工作流卡
-     │   ├─ _build_logpane()   下排：运行日志卡（row=1, column=1, columnspan=2）
+     │   ├─ _build_center()    中栏（上排）：服务卡 + 滚动舞台 → _build_engine_area()（引擎单卡）
+     │   ├─ _build_logpane()   下排：运行日志卡（row=1, column=1）
      │   └─ _sync_top_height() 上排高度＝内容实测需求，剩余高度全给下排日志
      ├─ 导航 / 滚动
      │   ├─ _select_nav(key, scroll=True)  切引擎（重绘引擎卡）+ 滚到引擎卡（scroll=False 只切不滚）
-     │   ├─ _scroll_to(widget)  按控件 y 换算 yview_moveto
-     │   └─ _flash_wf()         引擎卡里的「工作流选择在右栏上方 ↑」→ 描边闪烁提示位置
+     │   └─ _scroll_to(widget)  按控件 y 换算 yview_moveto
      ├─ 服务控制（v1.7.0 起在 controllers/service.py）
      │   ├─ svc_start / svc_restart / svc_stop / svc_stop_queue / open_web
      │   └─ _probe_loop / _probe_once（5 秒刷新状态与显存）
      ├─ 工作流（v1.8.0 起只管理，运行在 ComfyUI 左下角「工作流」）
+     │   ├─ wf_picker()        引擎卡里的工作流下拉（唯一入口，切引擎按 current_display 恢复）
+     │   ├─ wf_hint()          下拉下方状态行（内置/目录数量、N 节点）+「刷新」文字链
      │   ├─ _scan_wf_dir()     启动扫描 ComfyUI 工作流目录，.json 全部并入下拉（v1.2.14）
      │   ├─ _rescan_wf_dir()   「刷新」：重扫目录
-     │   ├─ _open_wf_dir()     「打开文件夹」：打开 user/default/workflows，供拖入画布
+     │   ├─ _open_wf_dir()     服务卡「工作流文件夹」：打开 user/default/workflows，供拖入画布
      │   ├─ _on_wf_select()    下拉选中（显示名反查原名）：内置 → 本地 → 目录并入项（惰性读）
-     │   ├─ _load_wf_json()    选本地 .json → read_workflow → 登记进 local + 追加进下拉
-     │   └─ WorkflowController 扫描 / 选择 / 读取 / 备注（controllers/workflow.py）
+     │   └─ WorkflowController 扫描 / 选择 / 读取（controllers/workflow.py）
      ├─ 日志
      │   ├─ log(msg, tag)      只往 logq 投递（后台线程也安全）；tag 为 None 时由 _tag_for 判
      │   ├─ _drain_log()       主线程心跳（150ms）：排空 logq + uiqueue，try/finally 保证重排程

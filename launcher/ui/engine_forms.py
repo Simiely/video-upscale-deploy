@@ -6,7 +6,7 @@
 
 host 需提供的成员：
   fields_input(parent) / field_label(parent, text)
-  run_button(parent, text, command, color) / goto_wf(parent)
+  run_button(parent, text, command, color) / wf_hint(parent)
   _reset_mm_prompt()
 """
 import tkinter as tk
@@ -34,10 +34,11 @@ def build_header(parent, meta, title, tag):
 
 
 def _wf_row(parent, host):
-    """工作流选择行：与右栏共用同一份清单（内置 + workflows/ 扫描 + 已加载）。"""
-    host.field_label(parent, "工作流（选中后看详情；到 ComfyUI 左下角「工作流」里打开）")
+    """工作流选择行：内置 + 工作流目录扫描结果。"""
+    host.field_label(parent, "工作流（选中后到 ComfyUI 左下角「工作流」里打开）")
     wf = host.wf_picker(parent)
-    wf.pack(fill="x", pady=(0, S(8)))
+    wf.pack(fill="x", pady=(0, S(6)))
+    host.wf_hint(parent, wf)
     return wf
 
 
@@ -45,7 +46,6 @@ def build_flashvsr(parent, meta, host):
     """FlashVSR 表单；返回 {wf}。v1.8.0 起不再从这里运行。"""
     host.fields_input(parent)
     wf = _wf_row(parent, host)
-    host.goto_wf(parent)
     return {"wf": wf}
 
 
@@ -53,7 +53,6 @@ def build_seedvr2(parent, meta, host):
     """SeedVR2 表单；返回 {wf}。v1.8.0 起不再从这里运行。"""
     host.fields_input(parent)
     wf = _wf_row(parent, host)
-    host.goto_wf(parent)
     return {"wf": wf}
 
 
@@ -75,5 +74,4 @@ def build_minimax(parent, meta, host, *, prompt_cache, default_prompt, on_open_w
             fill=CARD2, fg=TXT, outer=CARD, font=f(9), pady=6).pack(
                 fill="x", pady=(0, S(10)))
     run = host.run_button(parent, "打开 ComfyUI 网页", on_open_web, meta["color"])
-    host.goto_wf(parent)
     return {"prompt": prompt, "run": run}

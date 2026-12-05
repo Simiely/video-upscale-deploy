@@ -44,7 +44,7 @@ from ui_kit import (
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.8.0"                                  # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.8.1"                                  # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -154,8 +154,8 @@ class App(部署卡.部署卡):
         root.title("ComfyUI 启动器 " + APP_VER)
         root.configure(bg=BG)
         branding.apply_window_icon(root)      # 标题栏 / 任务栏图标（缺失时静默跳过）
-        # 尺寸按"内容需求"倒推：上排要同时容下中栏引擎卡（~497）与右栏（服务卡 128 + 工作流卡
-        # 含详情 ~500），下排运行日志再要 ~276 —— 取 960 高，日志才有十几行可看。
+        # 尺寸按"内容需求"倒推：上排要容下服务卡 + 当前引擎卡，下排运行日志再要 ~276；
+        # 取 960 高，日志才有十几行可看。v1.8.0 去掉右栏工作流卡后窗口不再被两列挤压。
         # （v1.2.4 是 900 高且给上排 weight=1，日志文本区只剩 84px / 约 4 行。）
         # 但**绝不能让窗口高过屏幕可用区**：高分屏下 S() 会放大（125% 时 S(900)=1125），
         # 在 1080p 屏上窗口底部（运行日志）会被顶到屏幕外 —— 看着就是"上面一大片空白、
@@ -209,6 +209,7 @@ class App(部署卡.部署卡):
         self._ui_ready = False          # UI 搭完前不触发上排高度自适配
         self._sync_pending = False      # after_idle 合并标记
         self._syncing = False           # 上排高度实测中（防 update_idletasks 重入）
+        self._wf_status = ""            # 当前工作流选中态文案（切引擎重建卡片时恢复）
 
     def _notify(self, kind, title, msg):
         """控制器只说要弹什么，弹窗方式留在 UI 层。"""
@@ -255,45 +256,27 @@ class App(部署卡.部署卡):
 
         self._build_sidebar(app)      # 左栏（跨两行，保持通高）
         self._build_center(app)       # 中栏：引擎参数
-        self._build_right(app)        # 右栏：服务卡 + 工作流卡
-        self._build_logpane(app)      # 下排：运行日志（columnspan=2）
+        self._build_logpane(app)      # 下排：运行日志（只占中栏）
 
         self._ui_ready = True
         self._sync_top_height()
 
     # ---- 上排高度自适配（内容实测）----
     def _sync_top_height(self):
-        """上排高度 = max(右栏工作流卡需求 + 冗余, 中栏服务卡+引擎卡需求)（v1.2.12）。
+        """上排高度 = 中栏（服务卡 + 引擎卡）实际需求，至少 S(360)。
 
-        v1.2.12 前需求 = max(中栏舞台, 右栏"服务卡+工作流卡")：两卡叠高把整排撑大、
-        中栏下方空一片，下拉就地展开还会再跳。现在右栏只剩工作流卡、详情盒固定高
-        （WF_DETAIL_H，两个分支同高）→ 右栏需求不随选择变化，**右栏公式定基准**；
-        中栏只做兜底（FlashVSR 引擎卡比右栏定出的还高 ~77px，不兜底会藏住「运行放大」）。
-        中栏舞台 weight=1 吃剩余，内容超出就滚动，不再让下拉/选择牵着整排跳。
-
-        **实测前必须先 update_idletasks()**：Tk 的几何计算是 idle 任务，刚 pack 完
-        新内容时 winfo_reqheight() 还是旧值（实测：选中工作流后立刻读是 263，
-        跑一次 idle 才是 500）—— 用旧值就会把卡片截断，而且没有任何后续事件会纠正它。
-        **不能在 <Configure> 里无条件调用**，否则"改 minsize → 触发 Configure → 再改"
-        会死循环；_syncing 再挡一层重入。
+        v1.8.0 去掉右栏工作流卡后只剩中栏：引擎区本身可滚动，
+        这里只保证首屏能放下服务卡与当前引擎卡，不让下拉/选择牵着整排跳。
+        实测前必须先 update_idletasks()：Tk 的几何计算是 idle 任务。
         """
         if not getattr(self, "_ui_ready", False) or self._syncing:
             return
         self._syncing = True
         try:
             self.root.update_idletasks()
-            # 右栏需求：取"最低那个子控件的底边"。用真实布局位置 + 自身需求高来算，
-            # 对 pack/grid 的 pady / 卡片圆角内边距都免疫 —— 手工累加间距实测漏算过 14px。
-            col_top = self.right_col.winfo_rooty()
-            right = 0
-            for child in self.right_col.winfo_children():
-                right = max(right, child.winfo_rooty() - col_top + child.winfo_reqheight())
-            # 中栏兜底：服务卡（恒定）+ 引擎卡需求。默认 FlashVSR 卡比右栏定出的高度
-            # 还高 ~77px，纯右栏定高会把「运行放大」压到折叠线以下（v1.2.5 修过的 bug），
-            # 故取两者较大 —— 只有中栏真装不下时才由中栏抬高整排。
             mid = (self.svc_card.winfo_reqheight() + S(14)
                    + self.stage.winfo_reqheight())
-            need = max(right + S(32), mid, S(360))
+            need = max(mid, S(360))
             if abs(need - self._top_need) > S(2):
                 self._top_need = need
                 self.app.rowconfigure(0, minsize=need)
@@ -329,7 +312,7 @@ class App(部署卡.部署卡):
             side="left", padx=(S(10), 0))
 
         # 导航只放「会切换中栏内容」的入口：三个引擎。
-        # 服务卡（中栏顶部）、工作流卡（右栏）、设置（左栏下方）都是常显区，不做导航项
+        # 服务卡（中栏顶部）、设置（左栏下方）都是常显区，不做导航项
         self.nav_items = {}
         defs = [
             ("flashvsr", "FlashVSR", BLUE),
@@ -353,7 +336,7 @@ class App(部署卡.部署卡):
         center.rowconfigure(1, weight=1)      # 行 1 = 引擎舞台吃剩余（服务卡高度固定）
         center.columnconfigure(0, weight=1)
 
-        # 行 0：服务卡回到中栏顶部（v1.2.12），右栏只剩工作流卡 → 整排不再被两卡叠高撑大
+        # 行 0：服务卡；行 1：滚动舞台（引擎卡，工作流下拉就在卡里）
         self._build_service_card(center)
 
         # 行 1：滚动舞台（引擎卡；内容超出就滚动，不再撑大整排）
@@ -364,116 +347,77 @@ class App(部署卡.部署卡):
 
         self._build_engine_area(self.stage)
 
-    # ---- 工作流卡（右栏唯一卡片，常显不滚动）----
-    def _build_workflow_card(self, parent):
-        card = RoundedFrame(parent, outer=BG, pad=(6, 6))
-        # 它是右栏最后一个控件：底部不留间距，行与行之间的留白由日志行的 pady 提供
-        # （留了会让右栏需求多算 14px，把卡片自己挤矮）
-        card.pack(fill="x")
-        self.wf_card = card
-        b = card.body
-
-        # 窄栏（右栏 ~360px）排布：标题行 / 下拉独占一行 / 节点数小字一行
-        head = tk.Frame(b, bg=CARD)
-        head.pack(fill="x", pady=(0, S(10)))
-        swatch_text(head, 30, TEAL, "⚙", outer=CARD, radius=S(8), font=f(13)).pack(side="left")
-        tk.Label(head, text="选择 / 加载工作流", bg=CARD, fg=TXT, font=f(10, True)).pack(
-            side="left", padx=(S(10), 0))
-        self.btn_load = RButton(head, text="加载 .json", command=self._load_wf_json,
-                                fill=TEAL, fg=DARKTX, border=None, outer=CARD, font=f(9), pady=6)
-        self.btn_load.pack(side="right")
-        self.btn_rescan = RButton(head, text="刷新", command=self._rescan_wf_dir,
-                                  fill="transparent", fg=TXT, border=BORDER, outer=CARD,
-                                  font=f(9), pady=6)
-        self.btn_rescan.pack(side="right", padx=(0, S(6)))
-
-        tk.Label(b, text="工作流", bg=CARD, fg=TXT2, font=f(9), anchor="w").pack(fill="x")
-        self.wf_dd = Dropdown(b, self._wf_names(), command=self._on_wf_select,
-                              outer=CARD, placeholder="— 请选择一套内置工作流 —", font=f(10))
-        self.wf_dd.pack(fill="x", pady=(S(5), 0))
-        self.wf_nodes = tk.Label(b, text="未选择 · 内置 %d 套" % len(WORKFLOWS),
-                                 bg=CARD, fg=TXT2, font=f(8), anchor="w")
-        self.wf_nodes.pack(fill="x", pady=(S(6), 0))
-        # 用户要把 .json 从文件夹拖进 ComfyUI 画布：给一个整行显眼的入口，
-        # 不挤在标题行（右栏 ~360px，标题 + 三个按钮会互相压）。
-        self.btn_folder = RButton(b, text="打开工作流文件夹（拖进 ComfyUI 画布）",
-                                  command=self._open_wf_dir, fill=CARD2, fg=TXT,
-                                  border=BORDER, outer=CARD, font=f(9), pady=7,
-                                  stretch=True)
-        self.btn_folder.pack(fill="x", pady=(S(8), 0))
-
-        self.wf_detail = ui_kit.WorkflowDetail(b, engines=ENG, outer=CARD,
-                                               on_change=self._schedule_top_sync)
-
-    # ---- 工作流的选 / 载 / 推 ----
+    # ---- 工作流：只在引擎卡里选，不再单独占一栏 ----
     def _wf_names(self, engine=None):
         return self.workflow.names(engine or getattr(self, "engine_key", None))
 
     def wf_picker(self, parent):
-        """引擎卡里的工作流下拉：和右栏共用一份清单，双向同步（v1.7.1）。"""
-        dd = Dropdown(parent, self._wf_names(), command=self._on_card_wf_select,
-                      outer=CARD, placeholder="— 未选择（走批量参数）—",
+        """引擎卡里的工作流下拉（唯一入口）；切引擎后按控制器里的选中态恢复。"""
+        dd = Dropdown(parent, self._wf_names(), command=self._on_wf_select,
+                      outer=CARD, placeholder="— 选择工作流（到 ComfyUI 里运行）—",
                       font=f(10), height=S(34))
-        if self.wf_dd.value:
-            dd.set(self.wf_dd.value, notify=False)
+        cur = self.workflow.current_display()
+        if cur and cur in self._wf_names():
+            dd.set(cur, notify=False)
         return dd
 
-    def _on_card_wf_select(self, display):
-        """卡片里选了：先同步右栏，再复用右栏的选中逻辑。"""
-        self.wf_dd.set(display, notify=False)
-        self._on_wf_select(display)
+    def wf_hint(self, parent, wf):
+        """下拉下方：扫描数量 / 已选节点数 + 「刷新」文字链。"""
+        row = tk.Frame(parent, bg=CARD)
+        row.pack(fill="x", pady=(0, S(10)))
+        text = self._wf_status if wf.value else self._wf_status_text()
+        self.wf_nodes = tk.Label(row, text=text, bg=CARD, fg=TXT2,
+                                 font=f(8), anchor="w")
+        self.wf_nodes.pack(side="left", fill="x", expand=True)
+        link = tk.Label(row, text="刷新", bg=CARD, fg=TXT2, font=f(8), cursor="hand2")
+        link.pack(side="right")
+        link.bind("<Enter>", lambda e: link.configure(fg=TXT))
+        link.bind("<Leave>", lambda e: link.configure(fg=TXT2))
+        link.bind("<Button-1>", lambda e: self._rescan_wf_dir())
+
+    def _wf_status_text(self):
+        return "内置 %d 套 · 目录 %d 个" % (len(WORKFLOWS), len(self.workflow.scanned))
+
+    def _set_wf_status(self, text):
+        lab = getattr(self, "wf_nodes", None)
+        if lab is not None:
+            try:
+                lab.configure(text=text)
+            except tk.TclError:
+                pass
 
     def _on_wf_select(self, display):
         """下拉里选了某一项（传进来的是**显示名**）：内置方案 → 已加载图 → 目录扫描。"""
         kind, wf, name, _data, info = self.workflow.select(display)
-        card_wf = getattr(self, "card_wf", None)
-        if card_wf is not None and card_wf.value != display:
-            card_wf.set(display, notify=False)
         if kind == "error":
             self.log("[工作流] %s" % info, "err")
             return
         if kind == "none":
             return
         if kind == "builtin":
-            self.wf_nodes.configure(text="%d 节点" % info)
-            self.wf_detail.show(wf, None, nodes=info)
-            tag = "lw" if wf["engine"] == "minimax" else "ok"
-            self.log("[工作流] 已选择 %s" % wf["name"], tag)
-            # 同步左导航高亮与引擎标签（工作流自带引擎），不滚动以免把刚展开的详情甩出视野
+            self._wf_status = "内置方案 · %d 步" % info
+            self.log("[工作流] 已选择 %s" % wf["name"],
+                     "lw" if wf["engine"] == "minimax" else "ok")
+            # 工作流自带引擎：同步左导航；重建卡片后再写状态（旧标签已销毁）
             self._select_nav(wf["engine"], scroll=False)
+            self._set_wf_status(self._wf_status)
             return
-        self.wf_nodes.configure(text="%d 节点" % info)
-        self.wf_detail.show(None, name, nodes=info, alias=self.workflow.alias_of(name))
+        self._wf_status = "%d 节点" % info
+        self._set_wf_status(self._wf_status)
         self.log("[工作流] 已选择 %s（%d 节点）" % (display, info), "lw")
 
     def _sync_wf_values(self):
-        """右栏与引擎卡两份下拉共用一套选项；按当前引擎过滤，失效的选择一并清掉。"""
+        """按当前引擎刷新引擎卡里的下拉；失效的选择一并清掉。"""
         names = self._wf_names()
-        for dd in (self.wf_dd, getattr(self, "card_wf", None)):
-            if dd is None:
-                continue
-            cur = dd.value
-            dd.set_values(names)
-            if cur and cur not in names:
-                dd.set("", notify=False)
-                self.workflow.clear_selection()
-
-    def _load_wf_json(self):
-        # 默认落在部署脚本目录的图库（图本来就在那儿），目录不在时交给系统默认位置
-        start = CONFIG["deploy_root"] if os.path.isdir(CONFIG["deploy_root"]) else None
-        p = filedialog.askopenfilename(title="选择 ComfyUI 工作流 .json", initialdir=start,
-                                       filetypes=[("JSON", "*.json"), ("所有文件", "*.*")])
-        if not p:
+        dd = getattr(self, "card_wf", None)
+        if dd is None:
             return
-        name, _data, n, err = self.workflow.load_path(p)
-        if err:
-            self.log("[工作流] %s" % err, "err")
-            return
-        self._sync_wf_values()   # 先进下拉，再选中（顺序反了会被 set_values 清掉）
-        self.wf_dd.set(self.workflow.alias_of(name))
-        self.wf_nodes.configure(text="%d 节点" % n)
-        self.wf_detail.show(None, name, nodes=n, alias=self.workflow.alias_of(name))
-        self.log("[工作流] 已加载本地 %s（%d 节点）" % (name, n), "lw")
+        cur = dd.value
+        dd.set_values(names)
+        if cur and cur not in names:
+            dd.set("", notify=False)
+            self.workflow.clear_selection()
+            self._set_wf_status(self._wf_status_text())
 
     def _scan_wf_dir(self, quiet=False):
         """扫 ComfyUI 的工作流目录，把里面的 .json 全部并入下拉（v1.2.14）。"""
@@ -486,8 +430,10 @@ class App(部署卡.部署卡):
         if not quiet and fresh:
             self.log("[工作流] 从 ComfyUI 工作流目录并入 %d 个工作流（下拉里直接可选）" % fresh,
                      "dim")
-        self.wf_nodes.configure(text="未选择 · 内置 %d 套 · 已并入 %d 个"
-                                % (len(WORKFLOWS), len(self.workflow.scanned)))
+        dd = getattr(self, "card_wf", None)
+        if dd is None or not dd.value:
+            self._wf_status = ""
+            self._set_wf_status(self._wf_status_text())
 
     def _rescan_wf_dir(self):
         """「刷新」：重扫工作流目录（ComfyUI 里新存的图立刻出现在下拉）。"""
@@ -505,7 +451,6 @@ class App(部署卡.部署卡):
             return
         self.log("[工作流] 已打开工作流目录：%s" % d, "dim")
 
-    # ---- 引擎区（单卡，切换交给左导航）----
     def _build_engine_area(self, parent):
         # v1.2.3：去掉中栏那排 FlashVSR / SeedVR2 / MiniMax H3 切换按钮 ——
         # 左导航已经承担"切引擎"，两处入口重复且占掉首屏高度
@@ -591,19 +536,6 @@ class App(部署卡.部署卡):
         btn.pack(fill="x", pady=(S(4), 0))
         return btn
 
-    def goto_wf(self, parent):
-        link = tk.Label(parent, text="工作流选择在右栏 ↑", bg=CARD, fg=TXT2, font=f(9),
-                        cursor="hand2")
-        link.pack(pady=(S(9), 0))
-        link.bind("<Enter>", lambda e: link.configure(fg=TXT))
-        link.bind("<Leave>", lambda e: link.configure(fg=TXT2))
-        link.bind("<Button-1>", lambda e: self._flash_wf())
-
-    def _flash_wf(self):
-        """工作流卡固定在右栏、不在滚动舞台里，所以用一次描边闪烁提示它在哪。"""
-        self.wf_card.set_border(BLUE)
-        self.root.after(500, lambda: self.wf_card.set_border(BORDER))
-
     # ---- 左栏下方：设置（常驻，窄栏两行式）----
     def _build_settings_section(self, parent):
         """设置常驻左栏下方（v1.2.3）：不再做成「点导航 → 中栏单独刷出设置页」。
@@ -664,12 +596,10 @@ class App(部署卡.部署卡):
 
     # ---- 服务卡（中栏顶部，常显）----
     def _build_service_card(self, parent):
-        """ComfyUI 服务卡：v1.2.3 挪去右栏，v1.2.12 按用户要求回到中栏顶部。
+        """ComfyUI 服务卡（中栏顶部，常显）。
 
-        右栏"服务卡 + 工作流卡"叠起来会把整排高度撑大、中栏下方空一片；
-        挪回宽的中栏后，四个按钮能排回一行且等大（统一 minwidth —— pack 的
-        expand 只平分多余空间，基础分配按各自请求宽，"停止队列任务"6 个字
-        比 4 字按钮天生宽两个字的量，不锁宽必然错位）。
+        四个按钮一行等大（统一 minwidth —— pack 的 expand 只平分多余空间，
+        基础分配按各自请求宽，不锁宽必然错位）：启动 / 打开网页 / 工作流文件夹 / 停止。
         """
         card = RoundedFrame(parent, outer=BG, pad=(6, 6))
         card.grid(row=0, column=0, sticky="ew", pady=(0, S(14)))
@@ -704,26 +634,19 @@ class App(部署卡.部署卡):
         RButton(row, text="打开网页", command=self.service.open_web, fill=CARD2, fg=TXT,
                 outer=CARD, font=f(9), pady=6, minwidth=112, stretch=True).pack(
                     side="left", fill="x", expand=True, padx=(S(8), 0))
+        self.btn_folder = RButton(row, text="工作流文件夹", command=self._open_wf_dir,
+                                  fill=CARD2, fg=TXT, outer=CARD, font=f(9), pady=6,
+                                  minwidth=112, stretch=True)
+        self.btn_folder.pack(side="left", fill="x", expand=True, padx=(S(8), 0))
         self.btn_stop = RButton(row, text="停止服务", command=self.service.stop, fill=CARD2,
                                 fg=TXT, outer=CARD, font=f(9), pady=6, state="disabled",
                                 minwidth=112, stretch=True)
         self.btn_stop.pack(side="left", fill="x", expand=True, padx=(S(8), 0))
 
-    # ---- 右：工作流卡（右栏唯一卡片）----
-    def _build_right(self, parent):
-        col = tk.Frame(parent, bg=BG)
-        col.grid(row=0, column=2, sticky="nsew", padx=(S(14), 0))
-        col.configure(width=S(360))
-        col.pack_propagate(False)
-        self.right_col = col
-
-        # 工作流卡（常显，不随中栏滚动）。上排高度就由它定（见 _sync_top_height）
-        self._build_workflow_card(col)
-
-    # ---- 底：运行日志（v1.2.4 起横跨中栏 + 右栏，两列同宽）----
+    # ---- 底：运行日志 ----
     def _build_logpane(self, parent):
         holder = tk.Frame(parent, bg=BG)
-        holder.grid(row=1, column=1, columnspan=2, sticky="nsew", pady=(S(14), 0))
+        holder.grid(row=1, column=1, sticky="nsew", pady=(S(14), 0))
 
         pane = RoundedFrame(holder, outer=BG, pad=(4, 4), radius=S(12))
         pane.pack(fill="both", expand=True)
@@ -765,7 +688,7 @@ class App(部署卡.部署卡):
         参数 scroll=False 用于程序启动时——只选中默认引擎、不滚动。
 
         注：引擎切换只有左导航这一个入口（v1.2.3 去掉了中栏重复的切换按钮）；
-        服务卡（中栏顶部）、工作流卡（右栏）、设置（左栏下方）都是常显区，不做导航项。
+        服务卡（中栏顶部）、设置（左栏下方）都是常显区，不做导航项。
         """
         for k, it in self.nav_items.items():
             it.set_active(k == key)

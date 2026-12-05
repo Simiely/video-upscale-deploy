@@ -107,7 +107,11 @@ def main():
     root.update_idletasks()
     check(app.card_wf is not None and app._run_btn is None,
           "FlashVSR 表单只有工作流选择，没有运行按钮（v1.8.0）")
-    check(hasattr(app, "_open_wf_dir"), "工作流卡接上「打开文件夹」")
+    check(hasattr(app, "btn_folder") and app.btn_folder._text == "工作流文件夹",
+          "服务卡接上「工作流文件夹」")
+    check(not hasattr(app, "wf_card") and not hasattr(app, "right_col"),
+          "右栏工作流模块已移除（v1.8.1）")
+    check(app.wf_nodes is not None, "工作流下拉下方状态行存在")
     app._select_nav("minimax", scroll=False)
     root.update_idletasks()
     check("冒烟提示词" in app._mm_prompt_text(), "切走再切回不丢提示词")
