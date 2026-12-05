@@ -4,6 +4,20 @@
 
 ---
 
+## 仓库 · 2026-12-05 · 配套升级：ComfyUI v0.37.0 → v0.47.3
+
+- **ComfyUI 底座**：`v0.37.0-25-g1568e6cf` → `v0.47.3`（`e99239bf`，479 个提交）；
+  前端 `1.53.6` → `1.59.15`，`comfyui-workflow-templates` / `embedded-docs` / `comfy-kitchen` 随 requirements 更新
+- **不动的部分**：PyTorch 仍是 `2.14.0+cu130`，Python 3.12.13、ffmpeg 9.0.1、FlashVSR（上游无更新）、
+  SeedVR2（上游只有文档提交）、VideoHelperSuite（只差一个版本号提交）
+- **Manager**：仍是 3.42。4.x 改为 pip 包 + `--enable-manager`，直接放 `custom_nodes` 会导入失败；
+  3.42 在 0.47.3 下实测可加载，先用旧版，待安装脚本迁移到 pip 模式再升
+- **验证**：6 个自定义节点全部导入成功；12 份 UI 工作流的节点类型全部存在；
+  FlashVSR 2x（320×240 → 640×480）与 SeedVR2 1080p（→ 1440×1080）均端到端跑通；
+  启动器环境检查 15/15
+- **回滚点**：ComfyUI `1568e6cfd` / Manager `9c354fb2` / 前端 `1.53.6`；
+  升级前 `versions.json` 备份在 `C:\Temp\versions-before-upgrade-20261205.json`
+
 ## 仓库 · 2026-12-05 · 启动器 v1.9.2：删除无入口控件与 HTTP 写入能力
 
 - 删除 `NavItem` / `Dropdown` / `ChipRow` / `CheckBox` 四个已无入口的控件及导出（约 289 行）

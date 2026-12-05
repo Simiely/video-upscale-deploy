@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "verified_at": "2026-12-04",
+  "verified_at": "2026-12-05",
   "comfyui": {
-    "commit": "1568e6cfd04586a4b3c4e1817ea7dde09b1bf9e7",
-    "describe": "v0.37.0-25-g1568e6cf"
+    "commit": "e99239bf30d448c613b640a05e352dfe41d3834f",
+    "describe": "v0.47.3"
   },
   "nodes": {
     "ComfyUI-VideoHelperSuite": {
