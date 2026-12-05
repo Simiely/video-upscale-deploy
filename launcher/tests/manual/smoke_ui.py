@@ -95,8 +95,9 @@ def main():
     # 4) 三张引擎表单都能建（拆 engine_forms 后宿主协议要接全）
     app._select_nav("seedvr2", scroll=False)
     root.update_idletasks()
-    check(app.card_wf is not None and app._run_btn is None,
-          "SeedVR2 表单只有工作流选择，没有运行按钮（v1.8.0）")
+    check(app.card_wf is not None and app._run_btn is not None
+          and app.sv_res.value == "1080" and app._run_btn._text == "开始批量任务",
+          "SeedVR2 表单：工作流 + 短边 1080 + 开始批量任务")
 
     app._select_nav("minimax", scroll=False)
     root.update_idletasks()
@@ -105,8 +106,9 @@ def main():
     app.mm_prompt.insert("end", " 冒烟提示词")
     app._select_nav("flashvsr", scroll=False)
     root.update_idletasks()
-    check(app.card_wf is not None and app._run_btn is None,
-          "FlashVSR 表单只有工作流选择，没有运行按钮（v1.8.0）")
+    check(app.card_wf is not None and app._run_btn is not None
+          and app.fv_scale.value == "2x" and app._run_btn._text == "开始批量任务",
+          "FlashVSR 表单：工作流 + 倍数 2x + 开始批量任务")
     check(hasattr(app, "btn_folder") and app.btn_folder._text == "工作流文件夹",
           "服务卡接上「工作流文件夹」")
     check(not hasattr(app, "wf_card") and not hasattr(app, "right_col"),

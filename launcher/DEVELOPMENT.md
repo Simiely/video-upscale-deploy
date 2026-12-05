@@ -2,11 +2,11 @@
 
 ## 项目概览
 
-Python GUI，管理本地三套视频 AI 方案。定位是**管理台**：自己不做推理、也不提交任务，只负责「拉服务 / 管理工作流 / 回传服务日志」，运行统一在 ComfyUI 左下角「工作流」里进行。
+Python GUI，管理本地三套视频 AI 方案。定位是**管理台**：自己不做推理、不往 ComfyUI 提交任务，只负责「拉服务 / 管理工作流 / 回传服务日志」，ComfyUI 工作流统一在左下角「工作流」里运行；**FlashVSR / SeedVR2 的批量任务仍可从这里直接跑本地 `批量放大.ps1`**（v1.8.2 恢复，与工作流互不影响）。
 
 - 组成（v1.7.0 起为 3 个包 + 若干单文件，零第三方依赖）：
   - `视频方案启动器.py` —— 配置 + 界面装配（版本号常量 `APP_VER` 在这里，窗口标题带它）
-  - `controllers/` —— 后台控制器：`jobs`（任务去重）/ `service`（服务启停）/ `deploy`（部署）/ `tasks`（批量任务）/ `workflow`（工作流库：扫描 / 选择 / 读取 / 备注）
+  - `controllers/` —— 后台控制器：`jobs`（任务去重）/ `service`（服务启停）/ `deploy`（部署）/ `tasks`（批量任务）/ `workflow`（工作流库：扫描 / 选择 / 读取）
   - `state.py` —— 共享运行状态与纯函数（`ServiceState` / `parse_probe`）
   - `ui/` —— 深色自绘控件与主题：`base` / `containers` / `controls` / `data` / `dialogs` / `engine_forms` / `theme` / `widgets/`；`ui_kit.py` 只做兼容门面
   - `运行时/` —— 与界面无关的运行时支撑：`基础` / `日志` / `配置` / `环境` / `进程` / `工作流`；`__init__.py` 再导出全部旧名字
@@ -50,6 +50,9 @@ main()
      │   ├─ _open_wf_dir()     服务卡「工作流文件夹」：打开 user/default/workflows，供拖入画布
      │   ├─ _on_wf_select()    下拉选中（显示名反查原名）：内置 → 本地 → 目录并入项（惰性读）
      │   └─ WorkflowController 扫描 / 选择 / 读取（controllers/workflow.py）
+     ├─ 批量任务（v1.8.2 恢复：只跑本地 PowerShell，不碰 /prompt）
+     │   ├─ run_flashvsr() / run_seedvr2()  _get_input → tasks.run_ps(批量放大.ps1)
+     │   └─ _set_task_ui(busy)              运行中禁用当前「开始批量任务」按钮，结束后复位进度条
      ├─ 日志
      │   ├─ log(msg, tag)      只往 logq 投递（后台线程也安全）；tag 为 None 时由 _tag_for 判
      │   ├─ _drain_log()       主线程心跳（150ms）：排空 logq + uiqueue，try/finally 保证重排程

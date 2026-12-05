@@ -44,7 +44,7 @@ from ui_kit import (
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.8.1"                                  # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.8.2"                                  # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -451,6 +451,33 @@ class App(部署卡.部署卡):
             return
         self.log("[工作流] 已打开工作流目录：%s" % d, "dim")
 
+    # ---- 批量任务（本地 PowerShell 脚本，和 ComfyUI 工作流互不影响）----
+    def _get_input(self, name):
+        p, err = rt.check_input(self.in_var.get(), name)
+        if err:
+            messagebox.showwarning("输入无效", err)
+            return None
+        return p
+
+    def run_flashvsr(self):
+        p = self._get_input("FlashVSR")
+        if not p:
+            return
+        scale = (self.fv_scale.value or "2x").rstrip("x")
+        args = ["-InputPath", p, "-Mode", "tiny", "-Scale", scale,
+                "-Format", "video/h264-mp4", "-AutoStart"]
+        self.tasks.run_ps("FlashVSR 批量放大（tiny / %sx）" % scale,
+                          engine_ps("02-FlashVSR"), args)
+
+    def run_seedvr2(self):
+        p = self._get_input("SeedVR2")
+        if not p:
+            return
+        res = self.sv_res.value or "1080"
+        args = ["-InputPath", p, "-Profile", "16g", "-Resolution", res]
+        self.tasks.run_ps("SeedVR2 批量放大（16g 档 / 短边 %s）" % res,
+                          engine_ps("03-SeedVR2"), args)
+
     def _build_engine_area(self, parent):
         # v1.2.3：去掉中栏那排 FlashVSR / SeedVR2 / MiniMax H3 切换按钮 ——
         # 左导航已经承担"切引擎"，两处入口重复且占掉首屏高度
@@ -478,11 +505,13 @@ class App(部署卡.部署卡):
         engine_forms.build_header(b, meta, engine_forms.TITLES[key], engine_forms.TAGS[key])
 
         if key == "flashvsr":
-            self.card_wf = engine_forms.build_flashvsr(b, meta, self)["wf"]
-            self._run_btn = None
+            form = engine_forms.build_flashvsr(b, meta, self)
+            self.card_wf, self.fv_scale = form["wf"], form["scale"]
+            self._run_btn = form["run"]
         elif key == "seedvr2":
-            self.card_wf = engine_forms.build_seedvr2(b, meta, self)["wf"]
-            self._run_btn = None
+            form = engine_forms.build_seedvr2(b, meta, self)
+            self.card_wf, self.sv_res = form["wf"], form["res"]
+            self._run_btn = form["run"]
         else:
             self.card_wf = None
             form = engine_forms.build_minimax(
@@ -492,6 +521,8 @@ class App(部署卡.部署卡):
                 on_open_web=self.service.open_web)
             self.mm_prompt = form["prompt"]
             self._run_btn = form["run"]
+        if self._run_btn is not None and self.tasks.busy:
+            self._run_btn.set_state("disabled")
         self._sync_wf_values()         # 工作流清单跟着左导航切：只留当前引擎的
         self._schedule_top_sync()      # 引擎卡换了 → 上排高度需求跟着变
 

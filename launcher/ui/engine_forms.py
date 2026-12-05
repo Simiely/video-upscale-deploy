@@ -6,13 +6,13 @@
 
 host 需提供的成员：
   fields_input(parent) / field_label(parent, text)
-  run_button(parent, text, command, color) / wf_hint(parent)
-  _reset_mm_prompt()
+  run_button(parent, text, command, color) / wf_hint(parent, wf)
+  run_flashvsr() / run_seedvr2() / _reset_mm_prompt()
 """
 import tkinter as tk
 
 from ui.base import swatch_text
-from ui.controls import RButton
+from ui.controls import ChipRow, RButton
 from ui.theme import S, f, CARD, CARD2, BORDER, TXT, TXT2
 
 TITLES = {"flashvsr": "FlashVSR 放大", "seedvr2": "SeedVR2 放大",
@@ -42,18 +42,34 @@ def _wf_row(parent, host):
     return wf
 
 
+def _batch_row(parent, host, run_text, run_cmd, color):
+    """批量任务：直接跑本地 批量放大.ps1（与上方 ComfyUI 工作流互不影响）。"""
+    host.field_label(parent, "批量任务（直接跑本地 批量放大.ps1，与上方工作流无关）")
+    return host.run_button(parent, run_text, run_cmd, color)
+
+
 def build_flashvsr(parent, meta, host):
-    """FlashVSR 表单；返回 {wf}。v1.8.0 起不再从这里运行。"""
+    """FlashVSR 表单；返回 {wf, scale, run}。v1.8.0 起不再从这里推送工作流。"""
     host.fields_input(parent)
     wf = _wf_row(parent, host)
-    return {"wf": wf}
+    host.field_label(parent, "放大倍数（批量脚本参数）")
+    scale = ChipRow(parent, ["2x", "3x", "4x"], outer=CARD, default="2x",
+                    on_fill=meta["color"])
+    scale.pack(fill="x", pady=(0, S(8)))
+    run = _batch_row(parent, host, "开始批量任务", host.run_flashvsr, meta["color"])
+    return {"wf": wf, "scale": scale, "run": run}
 
 
 def build_seedvr2(parent, meta, host):
-    """SeedVR2 表单；返回 {wf}。v1.8.0 起不再从这里运行。"""
+    """SeedVR2 表单；返回 {wf, res, run}。v1.8.0 起不再从这里推送工作流。"""
     host.fields_input(parent)
     wf = _wf_row(parent, host)
-    return {"wf": wf}
+    host.field_label(parent, "目标短边（批量脚本参数）")
+    res = ChipRow(parent, ["720", "1080", "1440"], outer=CARD, default="1080",
+                  on_fill=meta["color"])
+    res.pack(fill="x", pady=(0, S(8)))
+    run = _batch_row(parent, host, "开始批量任务", host.run_seedvr2, meta["color"])
+    return {"wf": wf, "res": res, "run": run}
 
 
 def build_minimax(parent, meta, host, *, prompt_cache, default_prompt, on_open_web):
