@@ -50,6 +50,29 @@ def deploy_inventory(cfg):
         checks = list(it["check"])
         if not checks and it.get("restore") == "workflows":
             checks = ["user/default/workflows/" + fn for fn in workflow_files(cfg)]
+            if not checks:
+                # v1.9.0：部署仓库没有可铺的 UI 图（现在只剩 API 图 + 画布原件）。
+                # 这时不能直接判缺失 —— 以 ComfyUI 工作流目录里已有多少份可打开的
+                # UI 图为准，否则本机明明能用也会一直红着。
+                dst = workflows_dir(cfg)
+                have = []
+                if dst and os.path.isdir(dst):
+                    try:
+                        have = [fn for fn in os.listdir(dst)
+                                if fn.lower().endswith(".json")
+                                and _is_ui_workflow(os.path.join(dst, fn))]
+                    except OSError:
+                        have = []          # 目录读不了按"没有"处理，别让清单刷新崩掉
+                if have:
+                    rows.append((it["key"], it["name"], "就绪",
+                                 "ComfyUI 已有 %d 份 UI 图（源仓库没有新增）" % len(have),
+                                 None, path_size(dst), it["script"]))
+                else:
+                    rows.append((it["key"], it["name"], "缺失",
+                                 "ComfyUI 工作流目录没有可打开的 UI 图，"
+                                 "部署仓库也没有可铺的源文件",
+                                 None, 0, it["script"]))
+                continue
         if not checks:
             rows.append((it["key"], it["name"], "缺失",
                          "部署仓库里没找到 workflows 目录，无法判定", None, 0, it["script"]))

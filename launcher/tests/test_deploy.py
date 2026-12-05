@@ -185,6 +185,17 @@ class TestRestoreWorkflows(unittest.TestCase):
         rows = {r[0]: r for r in dw.deploy_inventory(self.cfg)}
         self.assertEqual(rows["workflows"][2], "缺失")        # 提速图还没铺
 
+    def test_源仓库没有UI图时以目标目录为准(self):
+        os.remove(os.path.join(self.dep, "workflows", self.ui_fn))
+        rows = {r[0]: r for r in dw.deploy_inventory(self.cfg)}
+        self.assertEqual(rows["workflows"][2], "就绪")
+
+    def test_源和目录都没有UI图才算缺失(self):
+        os.remove(os.path.join(self.dep, "workflows", self.ui_fn))
+        os.remove(self.canvas)
+        rows = {r[0]: r for r in dw.deploy_inventory(self.cfg)}
+        self.assertEqual(rows["workflows"][2], "缺失")
+
     def test_画布原件目录不参与部署(self):
         sub = os.path.join(self.dep, "workflows", "SeedVR2-画布原件")
         os.makedirs(sub)
