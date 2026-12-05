@@ -10,7 +10,7 @@
 | 组成部分 | 位置 | 干什么 |
 |---|---|---|
 | **部署包** | 根目录 `00-ComfyUI底座/` ~ `03-SeedVR2/` | **装环境**：底座、两套引擎、ffmpeg 体检，全是 PowerShell |
-| **图形启动器** | [`launcher/`](launcher/) | **日常用**：一个窗口管住启动服务、挑输入、传参、实时看日志 |
+| **图形启动器** | [`launcher/`](launcher/) | **日常用**：一个窗口管住启动服务、打开工作流目录、部署自检、实时看日志 |
 | **视觉增强启动器** | [`04-VisualEnhancer/`](04-VisualEnhancer/) | **方案四**：下载 / 安装 / 启动 Merserk Visual Enhancer（非 ComfyUI） |
 
 > **v1.9.0 起两个仓库合并**：原先独立的 [`video-launcher`](https://github.com/Simiely/video-launcher) 仓库整体并入本仓库的 [`launcher/`](launcher/)。
@@ -99,7 +99,7 @@ python .\launcher\视频方案启动器.py       # 源码直接跑（Windows + P
 ```
 
 启动器会**自动认出自己所在的部署包**（`launcher/` 的上一级就是部署根），无需配置路径；一个窗口里就能
-启动/停止 ComfyUI、挑输入、调参数、实时看日志。界面与打包见 [launcher/README.md](launcher/README.md)。
+启动 / 停止 ComfyUI、打开工作流目录、跑部署自检、实时看日志。界面与打包见 [launcher/README.md](launcher/README.md)。
 
 **B. 只用 PowerShell 脚本**
 

@@ -17,7 +17,8 @@ import tkinter as tk
 import 部署清单 as dl
 import 部署下载 as dw
 import 运行时 as rt
-from ui_kit import S, f, BG, CARD, CARD2, BORDER, TXT, TXT2, BLUE, RoundedFrame, RButton, ScrollFrame
+from ui_kit import (S, f, BG, CARD, CARD2, BORDER, TXT, TXT2, BLUE, AMBER,
+                    RoundedFrame, RButton, ScrollFrame, swatch_text)
 
 # 主程序启动时注入同一字典（见模块 docstring）；这里给空壳只为 import 时不炸
 CONFIG = {}
@@ -53,35 +54,35 @@ class 部署卡:
     # pylint: disable=no-member  # mixin 约定：宿主 App 提供界面成员
     # ---- 缺失与部署卡（左栏设置区下方；v1.2.25 依用户反馈重做版式）----
     def _build_deploy_card(self, parent):
-        """缺失部署清单卡。
-
-        v1.2.25 三条版式规则（直接来自用户反馈）：
-          1) **就绪项不进侧栏、也不给「安装」按钮** —— 缺什么才显示什么，不制造"该不该点"的疑问；
-          2) 每个未就绪项必须有**可点的动作**：有 `.ps1` 的给「安装」，只有 HF 仓库的给「下载」，
-             两样都没有的明写「需手动」，不再摆一个点不动的灰按钮；
-          3) 侧栏只列前 4 项未就绪，完整 15 项进弹窗 —— 174px 宽的侧栏塞不下"长名称 + 按钮"。
-        """
-        tk.Label(parent, text="缺失与部署", bg=CARD, fg=TXT2, font=f(9), anchor="w").pack(
-            fill="x", padx=S(2), pady=(S(8), S(2)))
+        """环境卡（v1.9.0 单页）：只显示摘要与入口，明细进弹窗。"""
         card = RoundedFrame(parent, outer=BG, pad=(6, 6))
-        card.pack(fill="x")
+        card.grid(row=0, column=1, sticky="nsew", padx=(S(7), 0))
         b = card.body
+
         head = tk.Frame(b, bg=CARD)
         head.pack(fill="x")
-        RButton(head, text="刷新", command=lambda: self._refresh_deploy(verbose=True),
-                fill=CARD2, fg=TXT, outer=CARD, font=f(8), pady=2,
-                stretch=True).pack(side="right", padx=(S(6), 0))
-        self._deploy_sum = tk.Label(head, text="探测中…", bg=CARD, fg=TXT2, font=f(8), anchor="w")
-        self._deploy_sum.pack(side="left", fill="x", expand=True)
-        # v1.2.25：侧栏只留一行"待处理哪几项"，明细与动作全进弹窗。
-        # 原因很硬：侧栏固定 892px，设置区已经吃掉 ~600px，再塞 3 个带按钮的条目
-        # 就会连卡片底边一起被窗口裁掉（实测 CARD_BOTTOM 已顶到 960）。
-        self._deploy_todo = tk.Label(b, text="", bg=CARD, fg=TXT2, font=f(8), anchor="w",
-                                     justify="left", wraplength=S(150))
-        self._deploy_todo.pack(fill="x", pady=(S(4), 0))
-        RButton(b, text="查看并处理", command=self._open_deploy_window,
-                fill="transparent", fg=TXT, border=BORDER, outer=CARD, font=f(8), pady=2,
-                stretch=True).pack(fill="x", pady=(S(6), 0))
+        swatch_text(head, 28, AMBER, "●", outer=CARD, radius=S(8), font=f(11)).pack(side="left")
+        tk.Label(head, text="环境", bg=CARD, fg=TXT, font=f(10, True)).pack(
+            side="left", padx=(S(9), 0))
+        self._deploy_sum = tk.Label(head, text="探测中…", bg=CARD, fg=TXT2, font=f(8))
+        self._deploy_sum.pack(side="right")
+
+        self._deploy_todo = tk.Label(b, text="正在检查 15 项部署清单…", bg=CARD, fg=TXT2,
+                                     font=f(8), anchor="w", justify="left",
+                                     wraplength=S(380))
+        self._deploy_todo.pack(fill="x", pady=(S(8), S(9)))
+
+        row = tk.Frame(b, bg=CARD)
+        row.pack(fill="x")
+        RButton(row, text="查看并处理", command=self._open_deploy_window,
+                fill=CARD2, fg=TXT, outer=CARD, font=f(9), pady=6,
+                stretch=True).pack(side="left", fill="x", expand=True)
+        RButton(row, text="刷新", command=lambda: self._refresh_deploy(verbose=True),
+                fill="transparent", fg=TXT, border=BORDER, outer=CARD, font=f(9), pady=6,
+                minwidth=64).pack(side="left", padx=(S(8), 0))
+
+        tk.Label(b, text="缺失项会逐条列出；支持脚本安装 / 下载", bg=CARD, fg=TXT2,
+                 font=f(8), anchor="w").pack(fill="x", pady=(S(8), 0))
         self._deploy_win = None          # 弹窗（打开过才有）
         self._refresh_deploy()
 

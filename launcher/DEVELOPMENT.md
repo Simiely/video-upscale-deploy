@@ -2,25 +2,26 @@
 
 ## 项目概览
 
-Python GUI，管理本地三套视频 AI 方案。定位是**管理台**：自己不做推理、不往 ComfyUI 提交任务，只负责「拉服务 / 管理工作流 / 回传服务日志」，ComfyUI 工作流统一在左下角「工作流」里运行；**FlashVSR / SeedVR2 的批量任务仍可从这里直接跑本地 `批量放大.ps1`**（v1.8.2 恢复，与工作流互不影响）。
+Python GUI，管理本地三套视频 AI 方案。定位是**启动器**：自己不做推理、不往 ComfyUI 提交任务、也不跑批量脚本，只负责「拉服务 / 打开工作流目录 / 部署自检 / 回传服务日志」；具体运行统一在 ComfyUI 左下角「工作流」里进行（v1.9.0 起批量任务入口已删除）。
 
 - 组成（v1.7.0 起为 3 个包 + 若干单文件，零第三方依赖）：
   - `视频方案启动器.py` —— 配置 + 界面装配（版本号常量 `APP_VER` 在这里，窗口标题带它）
-  - `controllers/` —— 后台控制器：`jobs`（任务去重）/ `service`（服务启停）/ `deploy`（部署）/ `tasks`（批量任务）/ `workflow`（工作流库：扫描 / 选择 / 读取）
+  - `controllers/` —— 后台控制器：`jobs`（任务去重）/ `service`（服务启停）/ `deploy`（部署检查与安装）/ `workflow`（工作流目录扫描与格式判断）
   - `state.py` —— 共享运行状态与纯函数（`ServiceState` / `parse_probe`）
-  - `ui/` —— 深色自绘控件与主题：`base` / `containers` / `controls` / `data` / `dialogs` / `engine_forms` / `theme` / `widgets/`；`ui_kit.py` 只做兼容门面
+  - `ui/` —— 深色自绘控件与主题：`base` / `containers` / `controls` / `data` / `dialogs` / `theme` / `widgets/`；`ui_kit.py` 只做兼容门面
   - `运行时/` —— 与界面无关的运行时支撑：`基础` / `日志` / `配置` / `环境` / `进程` / `工作流`；`__init__.py` 再导出全部旧名字
-  - `提示词.py` / `部署清单.py` / `部署下载.py` / `部署卡.py` —— 提示词、部署清单 / 下载与部署卡
+  - `部署清单.py` / `部署下载.py` / `部署卡.py` —— 部署清单、下载与「环境」卡
   - `assets/` —— 应用图标（`launcher-icon.svg` / `launcher.png` / `launcher.ico`）
   - `verify_deploy.py` —— 清单逻辑自检，**不参与打包**
-- 界面：深色 Fluent **两栏控制台**，蓝本为分支 `ui-redesign` 的 `redesign/video_launcher_sidebar.html`
-- **两栏分工（v1.8.1）**：整体是 **2×2 网格**——上排左 / 中两栏，下排一整条运行日志（只在中栏下）
-  - **左栏**（跨两行、通高）＝导航（三个引擎，NavItem）+ **设置常驻**（每项两行：标签行右侧挂「打开」「修改」，值行自动换行且本身也可点改；未就绪整条转琥珀并写明原因）。左栏是"导航 + 常驻信息"，不承载会切换的内容
-  - **中栏**（上排）＝服务卡（顶部，恒定）+ 滚动舞台里的**引擎参数卡**（单卡；工作流下拉与状态行就在卡里）。引擎切换只有左导航一个入口
-  - **下排**＝**运行日志卡**（含进度条），只在中栏下方
-- 什么地方放什么（v1.2.3 定的规矩）：**常显区不进导航项**；"点一下就换掉中栏内容"的才是导航项。所以服务卡 / 设置都不是导航项
-- **上排高度＝内容实测，剩余全给日志**（v1.2.5）：上排**不给 weight**，由 `_sync_top_height()` 用 `winfo_reqheight()` 实测后写回 `rowconfigure(0, minsize=...)`；下排 `weight=1` 吃掉所有剩余高度。**只在内容变化时调用**（切引擎），不能在 `<Configure>` 里无条件调，否则会跟 `<Configure>` 形成布局回环
-- **窗口尺寸**（v1.2.5）：1260×960、`minsize` 1040×940，且用 `min(设计值, 屏幕可用区)` 夹住 —— 高分屏下 `S()` 会放大（125% 时 `S(900)=1125`），不夹的话 1080p 屏上窗口底部（运行日志）会被顶到屏幕外。**改动行/列结构后必须重算需求高度**，否则下排会把上排挤到截断
+- 界面：深色 Fluent **单页启动器**（v1.9.0），蓝本为分支 `ui-redesign` 的 `redesign/video_launcher_sidebar.html`
+- **单页布局（v1.9.0）**：顶栏 → 服务卡 → 工作流卡 + 环境卡（左右等宽）→ 运行日志；日志吃剩余高度
+  - **顶栏**：品牌、`版本 · 显存` 状态、右上角「设置」按钮
+  - **服务卡**：状态圆点 + 徽标 + 地址 + 三个等宽动作（启动 / 重启、打开网页、停止服务）
+  - **工作流卡**：目录、`N 份 · 全部可打开` / `N 份 · M 份异常`、打开工作流文件夹、刷新
+  - **环境卡**：15 项部署摘要、待处理项、查看并处理、刷新
+  - **设置**：独立弹窗（`SettingsList`），保存后立即写回配置并复检
+- 什么地方放什么（v1.2.3 定的规矩，v1.9.0 继续）：**常显区不做导航**；单页之后没有导航项，所有卡片常显
+- **窗口尺寸（v1.9.0）**：900×700、`minsize` 820×620，且用 `min(设计值, 屏幕可用区)` 夹住 —— 高分屏下 `S()` 会放大（125% 时 `S(900)=1125`），不夹的话 1080p 屏上窗口底部会被顶到屏幕外。**改动行/列结构后必须重算需求高度**
 - 入口：`main()` → `install_crash_log()` → `ui_kit.init_scaling()` → `App(root)` → `watch_tk_errors(root)` → `root.mainloop()`
 - 配置：模块级 `CONFIG` 字典 + 可选同目录 `启动器配置.json` 覆盖
 - 交付：源码直接运行，或用 PyInstaller 打成单文件 exe（会跟随主程序的 import 自动打进去）
@@ -31,37 +32,32 @@ Python GUI，管理本地三套视频 AI 方案。定位是**管理台**：自�
 main()
  ├─ install_crash_log() / watch_tk_errors(root)   异常兜底落盘（GUI 程序没有 stderr）
  └─ App(root)
-     ├─ _build_ui()            2×2 网格：上排两栏 + 下排日志
-     │   ├─ _build_sidebar()   左栏（rowspan=2，通高）：导航（NavItem：三个引擎）+ _build_settings_section()
-     │   ├─ _build_center()    中栏（上排）：服务卡 + 滚动舞台 → _build_engine_area()（引擎单卡）
-     │   ├─ _build_logpane()   下排：运行日志卡（row=1, column=1）
-     │   └─ _sync_top_height() 上排高度＝内容实测需求，剩余高度全给下排日志
-     ├─ 导航 / 滚动
-     │   ├─ _select_nav(key, scroll=True)  切引擎（重绘引擎卡）+ 滚到引擎卡（scroll=False 只切不滚）
-     │   └─ _scroll_to(widget)  按控件 y 换算 yview_moveto
-     ├─ 服务控制（v1.7.0 起在 controllers/service.py）
-     │   ├─ svc_start / svc_restart / svc_stop / svc_stop_queue / open_web
-     │   └─ _probe_loop / _probe_once（5 秒刷新状态与显存）
-     ├─ 工作流（v1.8.0 起只管理，运行在 ComfyUI 左下角「工作流」）
-     │   ├─ wf_picker()        引擎卡里的工作流下拉（唯一入口，切引擎按 current_display 恢复）
-     │   ├─ wf_hint()          下拉下方状态行（内置/目录数量、N 节点）+「刷新」文字链
-     │   ├─ _scan_wf_dir()     启动扫描 ComfyUI 工作流目录，.json 全部并入下拉（v1.2.14）
-     │   ├─ _rescan_wf_dir()   「刷新」：重扫目录
-     │   ├─ _open_wf_dir()     服务卡「工作流文件夹」：打开 user/default/workflows，供拖入画布
-     │   ├─ _on_wf_select()    下拉选中（显示名反查原名）：内置 → 本地 → 目录并入项（惰性读）
-     │   └─ WorkflowController 扫描 / 选择 / 读取（controllers/workflow.py）
-     ├─ 批量任务（v1.8.2 恢复：只跑本地 PowerShell，不碰 /prompt）
-     │   ├─ run_flashvsr() / run_seedvr2()  _get_input → tasks.run_ps(批量放大.ps1)
-     │   └─ _set_task_ui(busy)              运行中禁用当前「开始批量任务」按钮，结束后复位进度条
+     ├─ _init_window()         900×700；minsize 820×620；按屏幕可用区夹住
+     ├─ _init_state()          ServiceController / DeployController / WorkflowController
+     ├─ _build_ui()            单页：顶栏 → 服务卡 → 工作流 / 环境 → 日志
+     │   ├─ _build_topbar()        品牌 + 版本·显存 + 右上角「设置」
+     │   ├─ _build_service_card()  状态 / 地址 / 启动·重启·打开网页·停止
+     │   ├─ _build_workflow_card() 目录 / 份数与格式 / 打开文件夹 / 刷新
+     │   ├─ _build_deploy_card()   环境摘要 / 待处理项 / 查看并处理（部署卡.py）
+     │   └─ _build_logpane()       运行日志 + 进度条（吃剩余高度）
+     ├─ 设置弹窗
+     │   ├─ _open_settings_window()  独立 Toplevel + SettingsList（budget=S(600)）
+     │   ├─ _setting_open()          按类型打开 dir / file / url
+     │   └─ _setting_save()          写盘 → 更新 CONFIG → 记日志 → 刷新工作流/环境
+     ├─ 工作流（v1.9.0 起只扫目录）
+     │   ├─ _refresh_workflows()     rt.scan_workflows + 格式统计 → 卡上摘要
+     │   ├─ _open_wf_dir()           打开 user/default/workflows，供拖进画布
+     │   └─ WorkflowController       scan() / bad_names()（controllers/workflow.py）
+     ├─ 服务控制（controllers/service.py）
+     │   ├─ primary_service / start / stop / restart / open_web
+     │   └─ _probe_loop / probe_once（5 秒刷新状态与显存）
      ├─ 日志
-     │   ├─ log(msg, tag)      只往 logq 投递（后台线程也安全）；tag 为 None 时由 _tag_for 判
+     │   ├─ log(msg, tag)      只往 logq 投递（后台线程也安全）
      │   ├─ _drain_log()       主线程心跳（150ms）：排空 logq + uiqueue，try/finally 保证重排程
-     │   ├─ _drain_lines()     逐行 strip_ansi → insert（tag 由 _tag_for 定）→ 超 MAX_LOG_LINES 裁旧行
-     │   └─ _maybe_progress()  解析进度 → _set_pct()（夹 0~100）；规则见 运行时.progress_pct
-     ├─ 后台探测
-     │   ├─ _probe_loop()      每 5s 一次（root.after，主线程）
-     │   ├─ _probe_once()      线程：rt.http_json(/system_stats) 取版本 + 显存；失败退回 nvidia-smi
-     │   └─ _apply_probe()     主线程：刷圆点 / 徽标 / 按钮态
+     │   └─ _maybe_progress()  解析进度 → _set_pct()（夹 0~100）
+     ├─ 后台自检
+     │   ├─ probe_env_async()  线程：下载代理线索 + torch/CUDA
+     │   └─ _run_env_probe()   结果只写日志，不阻塞首屏
      └─ on_close()             退出前确认中断任务 / 是否一并关服务
 
 运行时/（与 tkinter 无关）
@@ -86,16 +82,15 @@ main()
  ├─ field_label / field_kind(key)      配置键 → 界面显示名 / 类型（dir、file、url）
  ├─ comfy_env(cfg)                     子进程环境：ffmpeg 前置 PATH + UTF-8 文本 IO
  ├─ gpu_by_nvidia_smi()                读显存 → (文本, 本机是否有 nvidia-smi)
- ├─ check_input(path, name)            批量任务输入校验 → (路径, 错误文案)
- └─ WORKFLOWS                          内置工作流清单（纯数据：展示字段 + 节点步骤）
+ ├─ workflows_dir(cfg)                 工作流目录
+ └─ scan_workflows(cfg)                扫顶层 .json → (文件名列表, 错误串)
 ```
 
-**设置项：可打开、可手改（v1.2.10）**：左栏那七项以前是只读展示，看到 `⚠️ 路径不存在` 也没处改。现在每项两个入口，改完**立刻生效**并写回程序同目录的「启动器配置.json」。
+**设置项：可打开、可手改（v1.2.10，v1.9.0 收进弹窗）**：设置项每项两个入口，改完**立刻生效**并写回程序同目录的「启动器配置.json」。
 
-- **分层**：界面只管画（`ui_kit.SettingsList` + `ui_kit.ask_text`），数据与语义在 `运行时`（`CONFIG_FIELDS` / `config_items` / `save_config` / `open_path`）。`SettingsList` 是**数据驱动**的 —— 它不自己判断路径对不对，`note` 由 `probe_path` 给出，所以面板与启动日志永远是同一份结论。
+- **分层**：界面只管画（`ui_kit.SettingsList` + `ui_kit.ask_text`），数据与语义在 `运行时`（`CONFIG_FIELDS` / `config_items` / `save_config` / `open_path`）。`SettingsList` 是**数据驱动**的 —— 它不自己判断路径对不对，`note` 由 `probe_path` 给出，所以弹窗与启动日志永远是同一份结论。
 - **`save_config` 是"合并写回"不是"整份覆盖"**：只 update 用户点过的那几项，文件里原有的 `_说明` 与其它键原样保留 —— 否则"只保留需要改的键"这个约定会被程序越写越满。**读不动现有文件时报错返回**，不覆盖（宁可改不成，也不能静默丢掉用户的配置）。
-- **改完当场复检**：`_setting_save()` 依次做四件事 —— 写盘 → 更新 `CONFIG` → 日志写 `[设置] <项> = <新值>` 紧跟该行的 ✅/⚠️ 结论 → 左栏整列 `set_items()` 重画。填错路径当场就能看见，不必重启程序。
-- **"跟着配置走的路径"必须是函数**：`FLASHVSR_PS` / `SEEDVR2_PS` 两个模块级常量改成了 `engine_ps(engine)`。常量在启动时就定死了，用户改完 `deploy_root` 点运行还是拿旧路径 —— 等于"改了没法用"。
+- **改完当场复检**：`_setting_save()` 依次做四件事 —— 写盘 → 更新 `CONFIG` → 日志写 `[设置] <项> = <新值>` 紧跟该行的 ✅/⚠️ 结论 → 弹窗 `set_items()` 重画。填错路径当场就能看见，不必重启程序。
 
 **日志落盘（v1.2.8，旁路、默认关闭）**：界面上的日志区只活在内存里（关窗即失，且超 `MAX_LOG_LINES=2000` 裁掉**最旧的**行 —— 被裁的恰是 ComfyUI 启动参数、模型加载、自定义节点失败这类最该留的信息）。落盘把每一行**额外**写进 `logs/运行-<时间戳>.log`，界面显示逻辑一行未改。
 
@@ -108,13 +103,15 @@ main()
 
 **代理隔离**：`NO_PROXY_OP = build_opener(ProxyHandler({}))` 专用于本机服务探测，与系统 Clash 代理彻底隔离；统一封装为 `运行时.http_json()` / `http_post_json()`，业务代码不再各写一遍 `try/except`。
 
-**日志来源与保真（v1.2.6 实测确立）**：日志区一共有三个来源 —— ① 本程序自己的 `[服务]`/`[工作流]`/`[队列]` 行；② 本程序**用「启动服务」拉起的** ComfyUI（`Popen(..., stderr=STDOUT)` 把 stderr 并进同一根管道，`_svc_reader()` 逐行回传，前缀 `[ComfyUI]`）；③ 批量任务的 PowerShell 输出。**外部已经启动的 ComfyUI 不在其中** —— 本程序只探测到它活着就直接返回，那些输出绑在别人的终端上，本程序没有句柄。
+**日志来源与保真（v1.2.6 实测确立，v1.9.0 起两类）**：日志区一共有两个来源 —— ① 本程序自己的 `[服务]`/`[工作流]`/`[设置]`/`[自检]` 行；② 本程序**用「启动服务」拉起的** ComfyUI（`Popen(..., stderr=STDOUT)` 把 stderr 并进同一根管道，`_reader()` 逐行回传，前缀 `[ComfyUI]`）。**外部已经启动的 ComfyUI 不在其中** —— 本程序只探测到它活着就直接返回，那些输出绑在别人的终端上，本程序没有句柄。
 
 行文本进日志区前必须过 `运行时.strip_ansi()`（ComfyUI 新版会给每条日志加 ANSI 颜色码，Tk 的 `Text` 不解析转义序列会显示成方块），着色由 `运行时.tag_for()` 判定，进度由 `运行时.progress_pct()` 解析 —— 三条规则都在 `运行时/日志.py`，改日志显示只动那一处。
 
-**依赖注入方式**：所有外部路径集中在 `CONFIG`，`_comfy_env()` 统一为子进程准备环境（PATH 前置 ffmpeg + `PYTHONIOENCODING=utf-8`），服务进程与批量任务共用同一套环境构造。
+**依赖注入方式**：所有外部路径集中在 `CONFIG`，`comfy_env()` 统一为子进程准备环境（PATH 前置 ffmpeg + `PYTHONIOENCODING=utf-8`），服务进程与部署脚本共用同一套环境构造。
 
 ## 关键问题与方案
+
+> 以下按时间记录踩坑与处置。文中提到的引擎卡、批量任务、页签、左栏导航等界面在 **v1.9.0 已删除**；保留这些条目是为了追溯原因与验证方法，不代表当前界面。
 
 ### 问题：PS 5.1 把 python 的 UTF-8 输出重编成 cp936 → 日志乱码
 

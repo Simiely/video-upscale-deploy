@@ -27,7 +27,7 @@ from ui.containers import RoundedFrame  # noqa: E402
 from ui.controls import (  # noqa: E402
     RButton, NavItem, Dropdown, ChipRow, CheckBox, ProgressBar,
 )
-from ui.data import SettingsList, WorkflowDetail  # noqa: E402
+from ui.data import SettingsList  # noqa: E402
 from ui.dialogs import ask_text  # noqa: E402
 
 
@@ -94,21 +94,6 @@ def main():
          "kind": "file", "note": "缺 main.py"},
     ], outer=CARD)
     sl.pack(fill="x")
-
-    tk.Label(page, text="工作流详情 · WorkflowDetail", bg=BG, fg=TXT2,
-             font=f(9, True), anchor="w").pack(fill="x", pady=(S(10), S(4)))
-    holder = tk.Frame(page, bg=BG, width=S(360))
-    holder.pack(fill="x", anchor="w")
-    holder.pack_propagate(False)
-    WorkflowDetail(
-        holder,
-        engines={"flashvsr": {"color": BLUE, "label": "FlashVSR"}},
-        outer=BG,
-        wf={"engine": "flashvsr", "name": "FlashVSR · 4x",
-            "desc": "通用放大：动画与真人素材都能用。",
-            "steps": [("加载视频", "mp4"), ("FlashVSR 放大", "4x"), ("保存视频", "h264")],
-            "inN": 1, "outN": 1},
-    )
 
     row = section(page, "弹窗 · ask_text")
     RButton(row, text="打开输入弹窗", command=lambda: ask_text(

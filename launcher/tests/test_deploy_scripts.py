@@ -101,11 +101,6 @@ class TestCommonIntegrity(unittest.TestCase):
 
 
 class TestLauncherShell(unittest.TestCase):
-    def test_用LASTEXITCODE取脚本退出码(self):
-        text = read("launcher/controllers/tasks.py")
-        self.assertIn("$global:LASTEXITCODE = 0; & ", text)
-        self.assertNotIn("if ($?) { 0 } else { 1 }", text)
-
     def test_发版不再关闭证书校验(self):
         text = read("launcher/发版.py")
         self.assertIn("ssl.create_default_context()", text)

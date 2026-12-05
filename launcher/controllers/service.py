@@ -186,41 +186,6 @@ class ServiceController:
             except Exception:
                 pass      # 退出路径上不补救，避免"退出时报错"比问题本身更烦人
 
-    # ---------------------------------------------------------------- 队列
-    def stop_queue(self):
-        """停掉 ComfyUI 里正在跑的 + 排队中的任务（网络请求放后台）。
-
-        与「停止服务」的区别：这个只走 HTTP，不碰进程。
-        """
-        if self.jobs.is_busy("queue_stop"):
-            self.log("[队列] 正在停止，请稍候", "warn")
-            return
-        if not self.jobs.submit("queue_stop", self._stop_queue_worker):
-            self.log("[队列] 正在停止，请稍候", "warn")
-
-    def _stop_queue_worker(self):
-        try:
-            if not self.comfy_alive():
-                self.log("[队列] ComfyUI 没在运行，没有可停的任务", "warn")
-                return
-            q = rt.http_json(self.config["comfy_url"] + "/queue") or {}
-            running = len(q.get("queue_running") or [])
-            pending = len(q.get("queue_pending") or [])
-            if not running and not pending:
-                self.log("[队列] 当前没有正在跑或排队中的任务", "warn")
-                return
-            err = rt.http_post_json(self.config["comfy_url"] + "/interrupt", {})
-            if err:
-                self.log("[队列] 中断当前任务失败：%s" % err, "err")
-                return
-            err = rt.http_post_json(self.config["comfy_url"] + "/queue", {"clear": True})
-            if err:
-                self.log("[队列] 已中断当前任务，但清空排队失败：%s" % err, "err")
-                return
-            self.log("[队列] 已停止 %d 个执行中 + %d 个排队中的任务" % (running, pending), "ok")
-        except Exception as e:
-            self.log("[队列] 停止失败：%r" % e, "err")
-
     # ---------------------------------------------------------------- 打开 / 探测
     def open_web(self):
         if not self.comfy_alive():

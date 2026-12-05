@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 """工作流库用例（纯逻辑，不起 ComfyUI、不推送）。
 
-v1.8.0 起启动器只做工作流浏览与管理：这里守的是"认格式 / 数节点 / 读文件"，
-以及下拉按引擎过滤的口径。
+v1.9.0 起启动器只扫描目录并报告格式：这里守的是"认格式 / 数节点 / 读文件"。
 """
 import json
 import os
@@ -35,27 +34,6 @@ class TestGraphDetect(unittest.TestCase):
         self.assertEqual(rt.api_node_count({"nodes": [{}, {}]}), 2)
         self.assertEqual(rt.api_node_count({"api": {"nodes": [{}]}}), 1)
         self.assertEqual(rt.api_node_count(None), 0)
-
-
-class TestEngineFilter(unittest.TestCase):
-    def _ctl(self):
-        from controllers.workflow import WorkflowController
-        return WorkflowController(
-            {}, [{"id": "f1", "engine": "flashvsr", "name": "FlashVSR · 2x"},
-                 {"id": "s1", "engine": "seedvr2", "name": "SeedVR2 · 1080p"}],
-            config_path="", log=lambda *a, **k: None)
-
-    def test_按引擎过滤内置与扫描项(self):
-        c = self._ctl()
-        c.scanned = {"FlashVSR-放大2x.json": None, "SeedVR2-1080p.json": None,
-                     "随手存.json": None}
-        self.assertEqual(c.names("flashvsr"),
-                         ["FlashVSR · 2x", "FlashVSR-放大2x.json", "随手存.json"])
-
-    def test_手动加载的图不分引擎都可见(self):
-        c = self._ctl()
-        c.local = {"MiniMax-H3-I2V.json": {}}
-        self.assertIn("MiniMax-H3-I2V.json", c.names("flashvsr"))
 
 
 class TestReadWorkflow(unittest.TestCase):

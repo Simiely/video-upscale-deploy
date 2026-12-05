@@ -111,8 +111,8 @@ class TestUILayer(unittest.TestCase):
                      "BLUE", "PURP", "TEAL", "GREEN", "AMBER", "DARKTX", "MUTED",
                      "RoundedFrame", "RButton", "NavItem", "Dropdown", "ChipRow",
                      "CheckBox", "ProgressBar", "ScrollFrame", "LogView",
-                     "SettingsList", "WorkflowDetail", "ask_text",
-                     "round_pts", "swatch", "swatch_text", "WF_DETAIL_H",
+                     "SettingsList", "ask_text",
+                     "round_pts", "swatch", "swatch_text",
                      "enable_dpi_awareness", "init_scaling"):
             self.assertTrue(hasattr(ui_kit, name), "ui_kit 缺少兼容导出：%s" % name)
 

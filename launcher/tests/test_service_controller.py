@@ -113,22 +113,6 @@ class TestServiceController(unittest.TestCase):
         ctl.restart()
         self.assertEqual([n for n, _ in jobs.calls], ["svc_restart"])
 
-    def test_队列停止中拒绝重入(self):
-        ctl, logs, _, _, _, jobs = make()
-        jobs.busy.add("queue_stop")
-        ctl.stop_queue()
-        self.assertEqual(jobs.calls, [])
-        self.assertTrue(any("请稍候" in m for m, _ in logs))
-
-    def test_队列停止清空并记日志(self):
-        ctl, logs, _, _, _, _ = make()
-        with mock.patch.object(ctl, "comfy_alive", return_value=True), \
-             mock.patch("controllers.service.rt.http_json",
-                        return_value={"queue_running": [1], "queue_pending": [2, 3]}), \
-             mock.patch("controllers.service.rt.http_post_json", return_value=None):
-            ctl._stop_queue_worker()
-        self.assertTrue(any("1 个执行中 + 2 个排队中" in m for m, _ in logs))
-
     def test_探测返回状态并缓存(self):
         ctl, _, _, _, _, _ = make()
         d = {

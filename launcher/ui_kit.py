@@ -5,7 +5,7 @@
   * ui/base.py        —— 圆角几何 + 小色块
   * ui/containers.py  —— 圆角卡片
   * ui/controls.py    —— 按钮 / 导航项 / 下拉 / 胶囊 / 复选框 / 进度条
-  * ui/data.py        —— 设置项列表 / 工作流详情
+  * ui/data.py        —— 设置项列表
   * ui/dialogs.py     —— 模态输入弹窗
 
 本模块只做 re-export，保证 `from ui_kit import CARD, RButton, ...` 的旧调用不变。
@@ -24,6 +24,4 @@ from ui.controls import (  # noqa: F401
     RButton, NavItem, Dropdown, ChipRow, CheckBox, ProgressBar,
 )
 from ui.dialogs import HINTS, ask_text  # noqa: F401
-from ui.data import (  # noqa: F401
-    WF_DETAIL_H, SettingsList, WorkflowDetail, wrap_at_separators,
-)
+from ui.data import SettingsList, wrap_at_separators  # noqa: F401

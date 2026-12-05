@@ -92,35 +92,33 @@ def main():
         _t.sleep(0.05)
     check("冒烟" in app.logtxt.get("1.0", "end-1c"), "日志能进日志区")
 
-    # 4) 三张引擎表单都能建（拆 engine_forms 后宿主协议要接全）
-    app._select_nav("seedvr2", scroll=False)
-    root.update_idletasks()
-    check(app.card_wf is not None and app._run_btn is not None
-          and app.sv_res.value == "1080" and app._run_btn._text == "开始批量任务",
-          "SeedVR2 表单：工作流 + 短边 1080 + 开始批量任务")
+    # 4) 单页启动器：没有引擎 / 批量 / 工作流下拉，只剩四块卡
+    check(not hasattr(app, "_select_nav"), "引擎导航已移除")
+    check(not hasattr(app, "card_wf") and not hasattr(app, "_run_btn"),
+          "引擎表单 / 批量按钮已移除")
+    check(not hasattr(app, "mm_prompt"), "提示词编辑器已移除")
 
-    app._select_nav("minimax", scroll=False)
+    app._refresh_workflows()
     root.update_idletasks()
-    check(app.mm_prompt is not None and app._mm_prompt_text() != "",
-          "MiniMax 表单带默认提示词")
-    app.mm_prompt.insert("end", " 冒烟提示词")
-    app._select_nav("flashvsr", scroll=False)
+    check("份" in app.wf_sum.cget("text"), "工作流摘要已填充：%s" % app.wf_sum.cget("text"))
+    check(app.wf_path.cget("text").endswith("workflows"), "工作流目录路径正确")
+
+    check(app._deploy_sum is not None and app._deploy_sum.cget("text").startswith("就绪"),
+          "环境摘要已填充：%s" % (app._deploy_sum.cget("text") if app._deploy_sum else ""))
+
+    btns = [w for w in app.btn_primary.master.winfo_children()]
+    check(len(btns) == 3, "服务卡三个动作按钮（实际 %d）" % len(btns))
+    check(all(w.winfo_width() >= w._w0 for w in btns),
+          "服务卡按钮实际宽 ≥ 需求宽（无文字裁切）")
+
+    app._open_settings_window()
     root.update_idletasks()
-    check(app.card_wf is not None and app._run_btn is not None
-          and app.fv_scale.value == "2x" and app._run_btn._text == "开始批量任务",
-          "FlashVSR 表单：工作流 + 倍数 2x + 开始批量任务")
-    check(hasattr(app, "btn_folder") and app.btn_folder._text == "工作流文件夹",
-          "服务卡接上「工作流文件夹」")
-    check(not hasattr(app, "wf_card") and not hasattr(app, "right_col"),
-          "右栏工作流模块已移除（v1.8.1）")
-    check(app.wf_nodes is not None, "工作流下拉下方状态行存在")
-    app._select_nav("minimax", scroll=False)
-    root.update_idletasks()
-    check("冒烟提示词" in app._mm_prompt_text(), "切走再切回不丢提示词")
-    check(app._run_btn is not None and "ComfyUI" in app._run_btn._text,
-          "MiniMax 只留「打开 ComfyUI 网页」")
-    app._select_nav("flashvsr", scroll=False)
-    root.update_idletasks()
+    check(app._settings_win is not None and app._settings_win.winfo_exists(),
+          "设置弹窗能打开")
+    check(hasattr(app, "settings") and len(app.settings._items) >= 5,
+          "设置项已铺开")
+    app._settings_win.destroy()
+    app._settings_win = None
 
     # 5) 体积口径（1 GB = 10⁹）
     check(v.rt.human_size(20970379616) == "20.97 GB", "human_size 口径正确（20.97 GB）")

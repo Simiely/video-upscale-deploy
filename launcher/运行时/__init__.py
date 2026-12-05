@@ -13,16 +13,12 @@ v1.7.0 拆分：原来是 1384 行的单文件（逻辑行 1051），超过 AGEN
 
 对外 API 不变：`import 运行时 as rt` 与 `from 运行时 import x` 照旧可用 ——
 本文件把六个子模块的公开名字逐一再导出，调用点一个都不用改。
-依赖单向：子模块只依赖 `运行时.基础` 或纯数据模块 `提示词`，
+依赖单向：子模块只依赖 `运行时.基础`，
 不 import 界面与业务代码。
 """
 
-# 纯数据模块的符号仍经本包再导出（v1.5.0 起的约定，UI 侧调用点不用改）。
-from 提示词 import (I2V_ALIGN, MM_FIELDS, MM_PROMPT_DEFAULT, MM_SOUND_FALLBACK,
-                apply_prompt, build_i2v_prompt)
-
 # ---- 基础
-from 运行时.基础 import (NO_PROXY_OP, NO_WINDOW, check_input, http_json,
+from 运行时.基础 import (NO_PROXY_OP, NO_WINDOW, http_json,
                      http_post_json, human_size, ps_quote)
 # ---- 日志
 from 运行时.日志 import (CRASH_LOG_NAME, LOG_FLUSH_EVERY, LogFile, NoopLog,
@@ -39,15 +35,12 @@ from 运行时.环境 import comfy_env, gpu_by_nvidia_smi, probe_torch
 from 运行时.进程 import (find_comfy_pids, find_main_py_pids, kill_pid, short_cmd,
                      stop_external)
 # ---- 工作流
-from 运行时.工作流 import (WORKFLOWS, api_node_count, is_ui_graph,
+from 运行时.工作流 import (api_node_count, is_ui_graph,
                        read_workflow, scan_workflows, workflows_dir)
 
 __all__ = [
-    # 提示词
-    "I2V_ALIGN", "MM_FIELDS", "MM_PROMPT_DEFAULT", "MM_SOUND_FALLBACK",
-    "apply_prompt", "build_i2v_prompt",
     # 基础
-    "NO_PROXY_OP", "NO_WINDOW", "check_input", "http_json", "http_post_json",
+    "NO_PROXY_OP", "NO_WINDOW", "http_json", "http_post_json",
     "human_size", "ps_quote",
     # 日志
     "CRASH_LOG_NAME", "LOG_FLUSH_EVERY", "LogFile", "NoopLog",
@@ -64,7 +57,6 @@ __all__ = [
     "find_comfy_pids", "find_main_py_pids", "kill_pid", "short_cmd",
     "stop_external",
     # 工作流
-    "WORKFLOWS",
     "api_node_count", "is_ui_graph", "read_workflow", "scan_workflows",
     "workflows_dir",
 ]

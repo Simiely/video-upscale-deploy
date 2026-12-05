@@ -5,7 +5,6 @@
 包内其余子模块都允许从这里取名，反向不行。
 """
 import json
-import os
 import subprocess
 import urllib.request
 
@@ -53,16 +52,6 @@ def http_post_json(url, obj, timeout=10):
         return None
     except Exception as e:
         return repr(e)
-
-
-def check_input(path, name="输入"):
-    """批量任务的输入校验：返回 (路径, 错误文案)。错误文案为空串表示可用。"""
-    p = str(path or "").strip().strip('"')
-    if not p:
-        return "", "请先选择 %s 的输入视频 / 文件夹" % name
-    if not os.path.exists(p):
-        return p, "路径不存在：%s" % p
-    return p, ""
 
 
 def human_size(n):
