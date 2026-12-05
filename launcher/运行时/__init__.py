@@ -19,7 +19,7 @@ v1.7.0 拆分：原来是 1384 行的单文件（逻辑行 1051），超过 AGEN
 
 # ---- 基础
 from 运行时.基础 import (NO_PROXY_OP, NO_WINDOW, http_json,
-                     http_post_json, human_size, ps_quote)
+                     human_size)
 # ---- 日志
 from 运行时.日志 import (CRASH_LOG_NAME, LOG_FLUSH_EVERY, LogFile, NoopLog,
                      install_crash_log, log_level, progress_pct, prune_logs,
@@ -40,8 +40,8 @@ from 运行时.工作流 import (api_node_count, is_ui_graph,
 
 __all__ = [
     # 基础
-    "NO_PROXY_OP", "NO_WINDOW", "http_json", "http_post_json",
-    "human_size", "ps_quote",
+    "NO_PROXY_OP", "NO_WINDOW", "http_json",
+    "human_size",
     # 日志
     "CRASH_LOG_NAME", "LOG_FLUSH_EVERY", "LogFile", "NoopLog",
     "install_crash_log", "log_level", "progress_pct", "prune_logs",

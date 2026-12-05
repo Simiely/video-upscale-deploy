@@ -109,8 +109,8 @@ class TestUILayer(unittest.TestCase):
         import ui_kit
         for name in ("S", "f", "BG", "CARD", "CARD2", "BORDER", "TXT", "TXT2",
                      "BLUE", "PURP", "TEAL", "GREEN", "AMBER", "DARKTX", "MUTED",
-                     "RoundedFrame", "RButton", "NavItem", "Dropdown", "ChipRow",
-                     "CheckBox", "ProgressBar", "ScrollFrame", "LogView",
+                     "RoundedFrame", "RButton",
+                     "ProgressBar", "ScrollFrame", "LogView",
                      "SettingsList", "ask_text",
                      "round_pts", "swatch", "swatch_text",
                      "enable_dpi_awareness", "init_scaling"):

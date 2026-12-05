@@ -19,14 +19,12 @@ if sys.platform == "win32":
     os.environ["TK_LIBRARY"] = os.path.join(_base, "tcl", "tk8.6")
 
 from ui.theme import (  # noqa: E402
-    BG, CARD, CARD2, BORDER, TXT, TXT2, MUTED,
-    BLUE, PURP, TEAL, GREEN, AMBER, DARKTX, S, f,
+    BG, CARD, CARD2, BORDER, TXT, TXT2,
+    BLUE, PURP, TEAL, DARKTX, S, f,
 )
 from ui.base import swatch_text  # noqa: E402
 from ui.containers import RoundedFrame  # noqa: E402
-from ui.controls import (  # noqa: E402
-    RButton, NavItem, Dropdown, ChipRow, CheckBox, ProgressBar,
-)
+from ui.controls import RButton, ProgressBar  # noqa: E402
 from ui.data import SettingsList  # noqa: E402
 from ui.dialogs import ask_text  # noqa: E402
 
@@ -64,26 +62,10 @@ def main():
         swatch_text(row, 28, color, ch, outer=CARD, radius=S(8)).pack(
             side="left", padx=(0, S(8)))
 
-    row = section(page, "下拉 · Dropdown")
-    dd = Dropdown(row, ["通用 · 动画", "长视频", "完整质量"], outer=CARD,
-                  font=f(9), height=S(32))
-    dd.pack(fill="x")
-    dd.set("通用 · 动画")
-
-    row = section(page, "胶囊 · ChipRow / 复选框 · CheckBox / 进度条 · ProgressBar")
-    ChipRow(row, ["720", "1080", "2160"], outer=CARD, default="1080",
-            on_fill=TEAL).pack(fill="x", pady=(0, S(8)))
-    CheckBox(row, "覆盖已有输出", on=True, outer=CARD, color=GREEN).pack(
-        fill="x", pady=(0, S(8)))
+    row = section(page, "进度条 · ProgressBar")
     pb = ProgressBar(row, outer=CARD)
     pb.pack(fill="x")
     pb.set(46)
-
-    row = section(page, "导航 · NavItem")
-    NavItem(row, "FlashVSR 放大", outer=CARD).pack(fill="x")
-    active = NavItem(row, "SeedVR2 放大", color=PURP, outer=CARD)
-    active.pack(fill="x")
-    active.set_active(True)
 
     row = section(page, "设置列表 · SettingsList")
     sl = SettingsList(row, [

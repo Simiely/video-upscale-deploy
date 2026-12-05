@@ -2,6 +2,21 @@
 
 本文件记录本项目的版本变更。格式：版本号 + 日期 + 变更分类。
 
+## v1.9.2 · 2026-12-05
+
+**代码减负：删掉没有入口的控件与 HTTP 写入能力，界面不变。**
+
+### 移除
+- `ui/controls.py` 删除 `NavItem` / `Dropdown` / `ChipRow` / `CheckBox`（237 行）；
+  主界面 v1.9.0 起已没有导航、下拉、胶囊、复选框
+- `ui_kit.py` 同步删除四个导出；控件陈列页与分层测试同步收缩
+- `运行时.基础` 删除 `http_post_json()` 与 `ps_quote()`（启动器不再向 ComfyUI POST，也不再拼 PowerShell 命令）
+- `部署卡.py` 删除只写不读的 `_deploy_cells` / `_deploy_scroll` / `_deploy_cv`
+
+### 验证
+- 121 个 unittest、`smoke_ui`、`gallery_ui --selftest`、`pylint --enable=E` 全过
+- 界面与 v1.9.1 完全一致（工作流 12 份、环境 15/15）
+
 ## v1.9.1 · 2026-12-05
 
 **修复「环境」卡误报「工作流目录」缺失。**

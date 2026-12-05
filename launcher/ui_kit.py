@@ -4,7 +4,7 @@
 新代码请直接 import 具体模块：
   * ui/base.py        —— 圆角几何 + 小色块
   * ui/containers.py  —— 圆角卡片
-  * ui/controls.py    —— 按钮 / 导航项 / 下拉 / 胶囊 / 复选框 / 进度条
+  * ui/controls.py    —— 按钮 / 进度条
   * ui/data.py        —— 设置项列表
   * ui/dialogs.py     —— 模态输入弹窗
 
@@ -20,8 +20,6 @@ from ui.theme import (  # noqa: F401
 from ui.widgets import LogView, ScrollFrame  # noqa: F401
 from ui.base import border_of, round_pts, swatch, swatch_text  # noqa: F401
 from ui.containers import RoundedFrame  # noqa: F401
-from ui.controls import (  # noqa: F401
-    RButton, NavItem, Dropdown, ChipRow, CheckBox, ProgressBar,
-)
+from ui.controls import RButton, ProgressBar  # noqa: F401
 from ui.dialogs import HINTS, ask_text  # noqa: F401
 from ui.data import SettingsList, wrap_at_separators  # noqa: F401

@@ -18,11 +18,6 @@ import urllib.request
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
-def ps_quote(s):
-    """PowerShell 单引号字面量转义。"""
-    return "'" + str(s).replace("'", "''") + "'"
-
-
 # ================================================================ 本机 HTTP（绕代理）
 # Clash 之类会把 127.0.0.1 也代理掉，探测本机 ComfyUI 会拿到 502；
 # 所以必须用空 ProxyHandler 的 opener，**不能用 urllib.request.urlopen**。
@@ -36,22 +31,6 @@ def http_json(url, timeout=3):
             return json.loads(resp.read().decode("utf-8"))
     except Exception:
         return None
-
-
-def http_post_json(url, obj, timeout=10):
-    """POST 一个 JSON；成功返回 None，失败返回错误字符串（便于日志给出原因）。
-
-    同样走 NO_PROXY_OP —— 否则 127.0.0.1 会被 Clash 代理掉、拿到 502。
-    """
-    try:
-        req = urllib.request.Request(
-            url, data=json.dumps(obj).encode("utf-8"),
-            headers={"Content-Type": "application/json"})
-        with NO_PROXY_OP.open(req, timeout=timeout) as resp:
-            resp.read()
-        return None
-    except Exception as e:
-        return repr(e)
 
 
 def human_size(n):

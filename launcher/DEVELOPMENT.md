@@ -62,9 +62,7 @@ main()
 
 运行时/（与 tkinter 无关）
  ├─ NO_WINDOW = CREATE_NO_WINDOW      所有子进程都要带，否则 GUI 程序里会闪控制台窗口
- ├─ ps_quote(s)                       PowerShell 单引号转义
  ├─ NO_PROXY_OP / http_json()         绕开系统代理取 JSON（Clash 会代理 127.0.0.1 → 502）
- ├─ http_post_json()                  POST JSON，失败返回错误字符串
  ├─ install_crash_log(app_dir)        主线程 / 后台线程异常落盘，返回日志路径
  ├─ watch_tk_errors(root, path)       Tk 回调异常落盘
  ├─ write_crash(path, kind, ...)      追加写「崩溃日志.log」
@@ -101,7 +99,7 @@ main()
 
 **线程模型（v1.2.0 收紧，v1.2.5 加兜底）**：GUI 主线程是**唯一**允许操作控件的地方。子进程读日志、服务就绪轮询、状态探测都在 daemon 线程，结果只做两件事：写 `logq`（日志文本）或往 `uiqueue` 投**回调**；主线程的 `_drain_log` 每 150ms 统一排空。**后台线程里绝不出现 `root.after` / 控件调用**。`_drain_log` 用 `try/finally` 保证 `after` 一定续上，单个回调抛异常只记一笔、不拖垮整个心跳。
 
-**代理隔离**：`NO_PROXY_OP = build_opener(ProxyHandler({}))` 专用于本机服务探测，与系统 Clash 代理彻底隔离；统一封装为 `运行时.http_json()` / `http_post_json()`，业务代码不再各写一遍 `try/except`。
+**代理隔离**：`NO_PROXY_OP = build_opener(ProxyHandler({}))` 专用于本机服务探测，与系统 Clash 代理彻底隔离；统一封装为 `运行时.http_json()`，业务代码不再各写一遍 `try/except`。
 
 **日志来源与保真（v1.2.6 实测确立，v1.9.0 起两类）**：日志区一共有两个来源 —— ① 本程序自己的 `[服务]`/`[工作流]`/`[设置]`/`[自检]` 行；② 本程序**用「启动服务」拉起的** ComfyUI（`Popen(..., stderr=STDOUT)` 把 stderr 并进同一根管道，`_reader()` 逐行回传，前缀 `[ComfyUI]`）。**外部已经启动的 ComfyUI 不在其中** —— 本程序只探测到它活着就直接返回，那些输出绑在别人的终端上，本程序没有句柄。
 

@@ -176,10 +176,7 @@ class 部署卡:
 
         scroll = ScrollFrame(win, bg=BG, scrollbar=True, wheel="host")
         scroll.pack(fill="both", expand=True, padx=S(14), pady=(S(8), S(12)))
-        self._deploy_scroll = scroll
-        self._deploy_cv = scroll.canvas
         self._deploy_inner = scroll.body
-        self._deploy_cells = []
         self._render_deploy_window()
 
     def _render_deploy_window(self, rows=None):
@@ -189,7 +186,6 @@ class 部署卡:
             return
         for w in list(inner.winfo_children()):
             w.destroy()
-        self._deploy_cells = []
         self._deploy_row_cells = {}       # key → 行内「大小」列（下载/安装进度就地刷新）
         rows = rows if rows is not None else dw.deploy_inventory(CONFIG)
         got = {r[0]: r for r in rows}
@@ -241,7 +237,6 @@ class 部署卡:
             sz_cell.grid(row=idx, column=2, sticky="ew", padx=S(4), pady=S(2))
             act = self._deploy_action(grid, item, status)
             act.grid(row=idx, column=3, sticky="e", padx=(S(4), S(6)), pady=S(2))
-            self._deploy_cells += [name_cell, st_cell, sz_cell, act]
             self._deploy_row_cells[key] = sz_cell
             name_cells.append(name_cell)
 

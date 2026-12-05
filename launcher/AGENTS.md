@@ -17,7 +17,7 @@
 
 - **PS 执行策略**：本机为 `Restricted`，`.ps1` 一律用 `powershell -NoProfile -ExecutionPolicy Bypass` 拉起。
 - **不要用 `-File`**：必须用 `-Command` 包一层，先设 `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8` 和 `$env:PYTHONIOENCODING='utf-8'`；否则 PS 5.1 按 cp936 重编 python 的 UTF-8 输出，**日志全变乱码**。
-- **探测本机服务必须绕代理**：Clash 会把 `127.0.0.1` 也代理掉并返回 502。一律走 `运行时.NO_PROXY_OP`（`ProxyHandler({})`），**不要用 `urlopen`**；业务代码统一调 `rt.http_json()` / `rt.http_post_json()`。
+- **探测本机服务必须绕代理**：Clash 会把 `127.0.0.1` 也代理掉并返回 502。一律走 `运行时.NO_PROXY_OP`（`ProxyHandler({})`），**不要用 `urlopen`**；业务代码统一调 `rt.http_json()`。
 - **每个子进程都要带 `creationflags=NO_WINDOW`**（v1.2.5）：exe 是 `console=False` 的 GUI 程序，spawn 控制台程序（`powershell` / `nvidia-smi` / ComfyUI 的 `python`）时 Windows 会**新开一个可见控制台窗口** —— 探测线程每 5 秒调一次 `nvidia-smi`，桌面就不停闪黑窗（用户报"打开了会一直闪窗口"）。`_run_ps` 用 `NO_WINDOW | CREATE_NEW_PROCESS_GROUP`。
 - **windowed 程序没有 stderr，异常必须落盘**（v1.2.5）：`main()` 里先 `install_crash_log()`、建 root 后 `watch_tk_errors(root)`，未捕获异常统一写同目录 `崩溃日志.log`。没有它，"闪退"是零信息问题。
 - **长任务不许同步等**：SeedVR2 单条 20+ 分钟。用子进程 + 线程读 stdout + `queue` + `root.after(150)` 刷新，UI 不能阻塞。
