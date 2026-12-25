@@ -1,6 +1,6 @@
 # AGENTS.md · 项目规则
 
-> 📌 **文档基线**：2026-12-05（commit `cec4f88`）启动器 v1.9.2 代码减负（删除无入口控件与 HTTP 写入能力，界面不变）；上一基线（`d5544d8`）v1.9.1 修复环境卡误报；再上（`e6b5ac8`）v1.9.0 收敛为单页启动器。更早条目见 [docs/版本历史.md](docs/版本历史.md)
+> 📌 **文档基线**：2026-12-25（commit `a619a1d`）启动器 v1.10.0：部署项版本门槛（ComfyUI 底座 0.47.3 → 0.50.0 显示「待升级 / 升级」）+ Kandinsky ImageSR / Z-Image 图片方案（7 组 22 项）；上一基线（`cec4f88`）v1.9.2 代码减负，更早条目见 [docs/版本历史.md](docs/版本历史.md)
 > **更新文档/代码后，请更新此行**（日期 + 新 commit hash），并在 CHANGELOG 追加版本
 
 只写代码里看不出的信息。细节见 [DEVELOPMENT.md](DEVELOPMENT.md) 与 [docs/使用指南.md](docs/使用指南.md)。
