@@ -1,6 +1,6 @@
 # AGENTS.md · 项目规则
 
-> 📌 **文档基线**：2026-12-25（commit `a619a1d`）启动器 v1.10.0：部署项版本门槛（ComfyUI 底座 0.47.3 → 0.50.0 显示「待升级 / 升级」）+ Kandinsky ImageSR / Z-Image 图片方案（7 组 22 项）；上一基线（`cec4f88`）v1.9.2 代码减负，更早条目见 [docs/版本历史.md](docs/版本历史.md)
+> 📌 **文档基线**：2026-12-25（commit `44ee4e7`）启动器 v1.10.1：GitHub 直连超时自动回退 ghproxy 镜像（底座升级报错修复）；上一基线（`a619a1d`）v1.10.0 版本门槛 + Kandinsky / Z-Image 图片方案（7 组 22 项）；更早见 [docs/版本历史.md](docs/版本历史.md)
 > **更新文档/代码后，请更新此行**（日期 + 新 commit hash），并在 CHANGELOG 追加版本
 
 只写代码里看不出的信息。细节见 [DEVELOPMENT.md](DEVELOPMENT.md) 与 [docs/使用指南.md](docs/使用指南.md)。
@@ -60,6 +60,7 @@
 - **SeedVR2 的 CLI 完全不处理音频**：`inference_cli.py` 的 `add_argument` 全表里没有任何音频项，输出天然无音轨。单文件与目录两种模式都由 `批量放大.ps1` 收尾时调 `Restore-AudioTrack` 用 ffmpeg 流拷贝接回（`-c:v copy -c:a copy`）。
 - **校验输出要看编码，不能只看「跑完了」**：SeedVR2 在 ffmpeg 后端不可用时会**静默退回 opencv**，写成 MPEG-4 Part 2（`codec_name=mpeg4`，同画质体积大得多）。用 ffprobe 核对 `codec_name` 应为 `h264`、帧数与源一致、有 `aac` 音轨。
 - **`VHS_LoadVideoPath` 连了 `audio` 就不能喂无音轨素材**：该节点的 audio 输出是**惰性对象**，被下游引用时才调 `get_audio()`（`videohelpersuite/utils.py`）；源没有 audio 流时 ffmpeg 报 `Output file does not contain any stream`，VHS 把 stderr 包成 Exception **直接抛，不做降级**——任务在 node 1 就 error，信息是 `VHS failed to extract audio from ...`。无音轨素材要么断开这条线（见 `workflows/FlashVSR/FlashVSR-放大2x-无音轨素材.json`），要么先补一条静音轨。用 `ffprobe -v error -show_entries stream=codec_type -of csv=p=0 x.mp4` 判断。
+- **GitHub 直连会间歇性 443 超时（实测 21 秒失败）**：git 拉取统一走 `Update-GitRepo` / `Install-ComfyNode`（直连失败自动回退 `ghproxy.net` → `gh-proxy.com`；首次 clone 也有回退），不要在脚本里裸写 `git fetch origin` / `git clone https://github.com/...`。
 - **启动器「升级」靠版本门槛**：`部署清单` 条目带 `version=(文件, 正则, 期望版本)` 时，文件都在但版本不符会显示「待升级」+「升级」按钮；`安装ComfyUI.ps1` 会把已有底座切到 `versions.json` 的 commit 再重装 requirements（运行中会拒绝）。改 ComfyUI 锁版本要同步 `部署清单.py` 的期望值与 `versions.json`。
 - **版本默认按 `versions.json` 锁**：安装脚本默认装已验证的 commit/tag/revision，加 `-Latest` 才追远端最新，并在节点加载 / 权重校验 / CLI 自检通过后回写锁文件。已存在的 git 目录只在工作区（已跟踪文件）干净时才更新，有本地改动会直接拒绝——别手动改完节点又跑 `-Latest`。日常查看 / 更新 / 卸载统一用 `版本管理.ps1`。
 - **ComfyUI 的产物只能落在 output 根目录之内**：`folder_paths.get_save_image_path()` 会校验，绝对路径（跨盘/同盘）与 `..\..` 一律抛 `Saving image outside the output folder is not allowed.`。改落点只能用启动参数 `--output-directory`（`启动ComfyUI.ps1` 已暴露为 `-OutputDirectory`，默认跟随 `common.ps1` 的 `UPSCALE_IO\output`）——**改工作流里的 `filename_prefix` 做不到**。
