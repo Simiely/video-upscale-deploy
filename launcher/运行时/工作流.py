@@ -68,7 +68,10 @@ def workflows_dir(cfg):
 
 
 def workflow_library_dir(cfg):
-    """程序自己的内置工作流库：``<deploy_root>/workflow-library``。"""
+    """程序自己的内置工作流库：配置优先，否则 ``<deploy_root>/workflow-library``。"""
+    over = str((cfg or {}).get("workflow_library_dir", "") or "").strip()
+    if over:
+        return os.path.normpath(over)
     dep = str((cfg or {}).get("deploy_root", "") or "").strip()
     return os.path.join(dep, "workflow-library") if dep else ""
 
@@ -82,12 +85,12 @@ def workflow_display_dir(cfg):
             if os.path.samefile(d, lib):
                 return lib
         except OSError:
-            pass
+            pass          # 联接失效/权限异常：退回 realpath 再比一次
         try:
             if os.path.normcase(os.path.realpath(d)) == os.path.normcase(os.path.realpath(lib)):
                 return lib
         except OSError:
-            pass
+            pass          # 两条路径解析都失败：退回原目录，不影响工作流卡显示
     return d
 
 

@@ -107,7 +107,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 ## 为什么视频给 API JSON、图片给 UI JSON（v1.10.0 起）
 
 > 视频三类沿用 API JSON（下文解释）；**3 份图片工作流**来自官方 UI 模板（带 `nodes` 数组），
-> 启动器「恢复」时会压平铺进 `{comfy_dir}\user\default\workflows`，直接在 ComfyUI 左下角「工作流」打开。
+> 启动器「恢复」/ 启动自动同步会按模型分文件夹同步到 `{deploy_root}\workflow-library\<模型>\`（ComfyUI 经目录联接读取，v1.10.3 起），直接在 ComfyUI 左下角「工作流」打开。
 
 ComfyUI 前端源码（`comfyui_frontend_package/static/assets/settingStore-*.js`）里有这段判定：
 

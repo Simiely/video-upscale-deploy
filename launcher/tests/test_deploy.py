@@ -247,6 +247,13 @@ class TestRestoreWorkflows(unittest.TestCase):
         rows = {r[0]: r for r in dw.deploy_inventory(self.cfg)}
         self.assertEqual(rows["workflows"][2], "就绪")
 
+    def test_工作流库目录可配置覆盖(self):
+        custom = os.path.join(self.dep, "my-wf-lib")
+        cfg = {"deploy_root": self.dep, "workflow_library_dir": custom}
+        self.assertEqual(dw.workflow_library_dir(cfg), custom)
+        self.assertEqual(dw.workflow_library_dir(self.cfg),
+                         os.path.join(self.dep, "workflow-library"))
+
     def test_仓库子目录映射到模型文件夹(self):
         sub = os.path.join(self.dep, "workflows", "MiniMax")
         os.makedirs(sub)

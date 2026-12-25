@@ -44,6 +44,7 @@ CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
     "deploy_root":  r"C:\AI\video-upscale-deploy",
+    "workflow_library_dir": "",                       # 工作流实体库；留空 = <deploy_root>\workflow-library
     "ffmpeg_dir":   r"C:\AI\ffmpeg\bin",
     "input_dir":    r"E:\VideoUpscale\input",
     "output_dir":   r"E:\VideoUpscale\output",

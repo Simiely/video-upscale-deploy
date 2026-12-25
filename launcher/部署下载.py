@@ -233,11 +233,11 @@ def ensure_workflow_dir(cfg):
             if res.returncode == 0 and os.path.isdir(dst):
                 return dst
         except OSError:
-            pass
+            pass          # 建库/联接失败不阻塞：下面退回普通目录，由后续同步继续
     try:
         os.makedirs(dst, exist_ok=True)
     except OSError:
-        pass
+        pass              # 目录建不出来时让调用方按空目录/清单缺失处理，不在这里抛
     return dst
 
 
@@ -324,7 +324,7 @@ def _load_manifest(path):
         if isinstance(files, dict):
             return {str(k): str(v) for k, v in files.items()}
     except (OSError, ValueError):
-        pass
+        pass              # 文件缺失或 JSON 损坏：按空 manifest 处理，下次同步重新记录
     return {}
 
 
@@ -339,7 +339,7 @@ def _save_manifest(path, files):
                       ensure_ascii=False, indent=2)
         os.replace(tmp, path)
     except OSError:
-        pass
+        pass              # manifest 写失败不影响已铺出的文件，下次按未记录重新判断
 
 
 def _sync_workflows(cfg, respect_deletions):

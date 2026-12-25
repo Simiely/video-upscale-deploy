@@ -80,8 +80,10 @@ main()
  ├─ field_label / field_kind(key)      配置键 → 界面显示名 / 类型（dir、file、url）
  ├─ comfy_env(cfg)                     子进程环境：ffmpeg 前置 PATH + UTF-8 文本 IO
  ├─ gpu_by_nvidia_smi()                读显存 → (文本, 本机是否有 nvidia-smi)
- ├─ workflows_dir(cfg)                 工作流目录
- └─ scan_workflows(cfg)                扫顶层 .json → (文件名列表, 错误串)
+ ├─ workflows_dir(cfg)                 工作流目录（ComfyUI 读取路径；通常是指向 workflow-library 的联接）
+ ├─ workflow_library_dir(cfg)          工作流实体库：<deploy_root>/workflow-library
+ ├─ workflow_display_dir(cfg)          给界面/资源管理器显示的路径（联接时显示库路径）
+ └─ scan_workflows(cfg)                递归扫 .json（相对路径，跳过 _/. 目录）→ (列表, 错误串)
 ```
 
 **设置项：可打开、可手改（v1.2.10，v1.9.0 收进弹窗）**：设置项每项两个入口，改完**立刻生效**并写回程序同目录的「启动器配置.json」。
