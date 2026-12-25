@@ -57,6 +57,36 @@ class TestJobRunner(unittest.TestCase):
             threading.Event().wait(0.01)
         self.assertFalse(runner.is_busy("slow"))
 
+    def test_关闭后拒绝新任务且幂等(self):
+        post = queue.Queue()
+        runner = JobRunner(post.put)
+        ran = []
+        self.assertEqual(runner.shutdown(), [])
+        self.assertTrue(runner.closed)
+        self.assertFalse(runner.submit("x", lambda: ran.append(1)))
+        self.assertEqual(ran, [])
+        self.assertEqual(runner.shutdown(), [])    # 幂等
+
+    def test_关闭返回仍在运行的任务名(self):
+        post = queue.Queue()
+        runner = JobRunner(post.put)
+        started = threading.Event()
+        gate = threading.Event()
+
+        def slow():
+            started.set()
+            gate.wait(2)
+
+        runner.submit("slow", slow)
+        self.assertTrue(started.wait(2))
+        self.assertEqual(runner.shutdown(), ["slow"])
+        gate.set()
+        for _ in range(50):
+            if not runner.is_busy("slow"):
+                break
+            threading.Event().wait(0.01)
+        self.assertFalse(runner.is_busy("slow"))
+
 
 if __name__ == "__main__":
     unittest.main()

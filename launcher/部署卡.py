@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
 """部署卡 —— App 的「缺失与部署」界面 mixin。
 
-只负责画卡片/弹窗、探测清单、把进度写到对应行；安装/下载/恢复进程由
-`controllers.deploy.DeployController` 跑。依赖方向：主程序 → 部署卡 → 部署下载 /
-部署清单 / ui_kit；本模块不 import 主程序或控制器，只通过 self.* 用 App 已建好的东西。
-
-配置的接法：本模块的 CONFIG 与主程序是**同一个字典**——
-主程序启动时执行 `部署卡.CONFIG = CONFIG` 注入引用。
+只负责画卡片/弹窗、把进度写到对应行；清单盘点走 `self.deploy.inventory()`，
+安装/下载/恢复进程由 `controllers.deploy.DeployController` 跑。
+依赖方向：主程序 → 部署卡 → 部署清单 / 部署资源 / ui_kit；本模块不 import 主程序或控制器，
+也不再用模块级 CONFIG 全局注入，配置只通过 self.deploy 访问。
 
 注意：self.log / self.root / self.deploy / self._deploy_row_cells 等都由主文件的
 App 提供，本类只作为 App 的基类参与拼装 —— pylint 看不到这层关系会对 no-member
@@ -15,13 +13,9 @@ App 提供，本类只作为 App 的基类参与拼装 —— pylint 看不到�
 import tkinter as tk
 
 import 部署清单 as dl
-import 部署下载 as dw
 import 运行时 as rt
-from ui_kit import (S, f, BG, CARD, CARD2, BORDER, TXT, TXT2, BLUE, AMBER,
-                    RoundedFrame, RButton, ScrollFrame, swatch_text)
-
-# 主程序启动时注入同一字典（见模块 docstring）；这里给空壳只为 import 时不炸
-CONFIG = {}
+from ui_kit import (S, f, BG, CARD, CARD2, TXT, TXT2, BLUE, GREEN, AMBER, RED,
+                    Panel, RButton, ScrollFrame)
 
 
 def _size_text(status, expect, actual):
@@ -58,41 +52,31 @@ class 部署卡:
     # ---- 缺失与部署卡（左栏设置区下方；v1.2.25 依用户反馈重做版式）----
     def _build_deploy_card(self, parent):
         """环境卡（v1.9.0 单页）：只显示摘要与入口，明细进弹窗。"""
-        card = RoundedFrame(parent, outer=BG, pad=(6, 6))
-        card.grid(row=0, column=1, sticky="nsew", padx=(S(7), 0))
+        card = Panel(parent, outer=BG, pad=(10, 8))
+        card.grid(row=0, column=1, sticky="nsew", padx=(S(6), 0))
         b = card.body
 
         head = tk.Frame(b, bg=CARD)
         head.pack(fill="x")
-        swatch_text(head, 28, AMBER, "●", outer=CARD, radius=S(8), font=f(11)).pack(side="left")
-        tk.Label(head, text="环境", bg=CARD, fg=TXT, font=f(10, True)).pack(
-            side="left", padx=(S(9), 0))
+        tk.Label(head, text="环境", bg=CARD, fg=TXT, font=f(10, True)).pack(side="left")
         self._deploy_sum = tk.Label(head, text="探测中…", bg=CARD, fg=TXT2, font=f(8))
         self._deploy_sum.pack(side="right")
 
         self._deploy_todo = tk.Label(
             b, text="正在检查 %d 项部署清单…" % len(dl.DEPLOY_ITEMS), bg=CARD, fg=TXT2,
             font=f(8), anchor="w", justify="left", wraplength=S(380))
-        self._deploy_todo.pack(fill="x", pady=(S(8), S(9)))
+        self._deploy_todo.pack(fill="x", pady=(S(6), S(8)))
 
-        row = tk.Frame(b, bg=CARD)
-        row.pack(fill="x")
-        RButton(row, text="查看并处理", command=self._open_deploy_window,
+        RButton(b, text="查看并处理", command=self._open_deploy_window,
                 fill=CARD2, fg=TXT, outer=CARD, font=f(9), pady=6,
-                stretch=True).pack(side="left", fill="x", expand=True)
-        RButton(row, text="刷新", command=lambda: self._refresh_deploy(verbose=True),
-                fill="transparent", fg=TXT, border=BORDER, outer=CARD, font=f(9), pady=6,
-                minwidth=64).pack(side="left", padx=(S(8), 0))
-
-        tk.Label(b, text="缺失项会逐条列出；支持脚本安装 / 下载", bg=CARD, fg=TXT2,
-                 font=f(8), anchor="w").pack(fill="x", pady=(S(8), 0))
+                stretch=True).pack(fill="x")
         self._deploy_win = None          # 弹窗（打开过才有）
         self._refresh_deploy()
 
     # --- 状态 → 动作（就绪 = 已安装，不给按钮）---
     def _deploy_action(self, parent, item, status):
         if status == "就绪":
-            return tk.Label(parent, text="已安装", bg=CARD, fg="#7FB77E", font=f(7))
+            return tk.Label(parent, text="已安装", bg=CARD, fg=GREEN, font=f(8))
         if item and item.get("script"):
             label = "升级" if status == "待升级" else "安装"
             return RButton(parent, text=label,
@@ -110,7 +94,7 @@ class 部署卡:
             return RButton(parent, text="下载",
                            command=lambda: self.deploy.download(item["key"]),
                            fill=CARD2, fg=TXT, outer=CARD, font=f(8), pady=1, minwidth=46)
-        return tk.Label(parent, text="需手动", bg=CARD, fg=TXT2, font=f(7))
+        return tk.Label(parent, text="需手动", bg=CARD, fg=TXT2, font=f(8))
 
     @staticmethod
     def _deploy_brief(status, expect, actual=0):
@@ -135,7 +119,7 @@ class 部署卡:
         verbose=True（点「刷新」/ 安装下载完成后）才把每项缺失明细打进日志，
         免得每次启动都刷十几行噪音。
         """
-        rows = dw.deploy_inventory(CONFIG)
+        rows = self.deploy.inventory()
         ready = sum(1 for r in rows if r[2] == "就绪")
         bad = [r for r in rows if r[2] != "就绪"]
         self._deploy_sum.configure(text="就绪 %d / %d" % (ready, len(rows)))
@@ -143,9 +127,9 @@ class 部署卡:
             names = "、".join(r[1] for r in bad[:3])
             if len(bad) > 3:
                 names += " 等 %d 项" % len(bad)
-            self._deploy_todo.configure(text="待处理：" + names, fg="#E06C75")
+            self._deploy_todo.configure(text="待处理：" + names, fg=AMBER)
         else:
-            self._deploy_todo.configure(text="全部就绪，无需处理", fg="#7FB77E")
+            self._deploy_todo.configure(text="全部就绪，无需处理", fg=GREEN)
         self.log("[部署] 探测 %d 项：就绪 %d / 未就绪 %d" % (len(rows), ready, len(bad)), "dim")
         if verbose:
             for key, name, status, note, expect, actual, script in bad:
@@ -176,8 +160,7 @@ class 部署卡:
         tk.Label(head, text="部署清单", bg=BG, fg=TXT, font=f(12, True)).pack(side="left")
         RButton(head, text="刷新", command=lambda: self._refresh_deploy(verbose=True),
                 fill=CARD2, fg=TXT, outer=BG, font=f(9), pady=3).pack(side="right")
-        tk.Label(win, text="按用途分组：公共组件装一次就够；其余按需安装/下载。"
-                           "就绪项显示「已安装」，缺失项给「安装」或「下载」，版本不符给「升级」。",
+        tk.Label(win, text="按用途分组：就绪显示「已安装」，缺失给「安装」或「下载」，版本不符给「升级」。",
                  bg=BG, fg=TXT2, font=f(8), anchor="w").pack(fill="x", padx=S(16))
 
         scroll = ScrollFrame(win, bg=BG, scrollbar=True, wheel="host")
@@ -193,7 +176,7 @@ class 部署卡:
         for w in list(inner.winfo_children()):
             w.destroy()
         self._deploy_row_cells = {}       # key → 行内「大小」列（下载/安装进度就地刷新）
-        rows = rows if rows is not None else dw.deploy_inventory(CONFIG)
+        rows = rows if rows is not None else self.deploy.inventory()
         got = {r[0]: r for r in rows}
         for gkey, gtitle, gdesc in dl.GROUPS:
             grows = [got[it["key"]] for it in dl.items_of(gkey) if it["key"] in got]
@@ -204,25 +187,21 @@ class 部署卡:
         """一张分组卡：标题 + 组内就绪比 + 说明 + 逐项行。"""
         ready = sum(1 for r in grows if r[2] == "就绪")
         total = len(grows)
-        card = RoundedFrame(parent, outer=BG, pad=(10, 7), radius=S(10))
+        card = Panel(parent, outer=BG, pad=(10, 6))
         card.pack(fill="x", pady=(0, S(6)))
         body = card.body
         head = tk.Frame(body, bg=CARD)
         head.pack(fill="x")
         if ready == total:
-            chip, color = "全部就绪", "#7FB77E"
+            chip, color = "全部就绪", GREEN
         elif all(r[2] == "待升级" for r in grows if r[2] != "就绪"):
-            chip, color = "待升级 %d 项" % (total - ready), "#E5A04C"
+            chip, color = "待升级 %d 项" % (total - ready), AMBER
         else:
-            chip, color = "缺 %d 项" % (total - ready), "#E06C75"
-        # 标题前的状态点：不展开卡片也能看出这一组有没有缺口
-        dot = tk.Canvas(head, width=S(8), height=S(8), bg=CARD, highlightthickness=0)
-        dot.create_oval(1, 1, S(7), S(7), fill=color, outline="")
-        dot.pack(side="left", padx=(0, S(6)))
+            chip, color = "缺 %d 项" % (total - ready), RED
         tk.Label(head, text=gtitle, bg=CARD, fg=TXT, font=f(10, True)).pack(side="left")
         tk.Label(head, text="%s · %d/%d" % (chip, ready, total), bg=CARD, fg=color,
                  font=f(8)).pack(side="right")
-        tk.Label(body, text=gdesc, bg=CARD, fg=TXT2, font=f(7), anchor="w",
+        tk.Label(body, text=gdesc, bg=CARD, fg=TXT2, font=f(8), anchor="w",
                  justify="left").pack(fill="x", pady=(S(2), S(4)))
 
         grid = tk.Frame(body, bg=CARD)
@@ -233,8 +212,8 @@ class 部署卡:
         name_cells = []
         for idx, (key, name, status, note, expect, actual, script) in enumerate(grows):
             item = dl.by_key(key)
-            color = {"就绪": "#7FB77E", "缺失": "#E06C75", "不完整": "#E5A04C",
-                     "待升级": "#E5A04C"}.get(status, TXT2)
+            color = {"就绪": GREEN, "缺失": RED, "不完整": AMBER,
+                     "待升级": AMBER}.get(status, TXT2)
             txt = _clip_text("%s（%s）" % (name, note), 46) if note else name
             name_cell = tk.Label(grid, text=txt, bg=CARD, fg=TXT, font=f(9), anchor="w",
                                  justify="left")

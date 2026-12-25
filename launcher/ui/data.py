@@ -5,6 +5,7 @@ from tkinter import font as tkfont
 from tkinter import messagebox
 
 from ui.dialogs import HINTS, ask_text
+from ui.controls import LinkButton
 from ui.theme import S, f, CARD, TXT, TXT2, BLUE, AMBER
 
 
@@ -85,7 +86,7 @@ class SettingsList(tk.Frame):
         budget = self._budget
         shown = wrap_at_separators(it["value"], budget, f(8))
         if note:
-            shown += "  ⚠️ " + note
+            shown += "  （未就绪：" + note + "）"
         lab = tk.Label(line, text=shown,
                        bg=self._outer, fg=(AMBER if note else TXT), font=f(8), anchor="w",
                        justify="left", wraplength=budget + S(8), cursor="hand2")
@@ -95,11 +96,8 @@ class SettingsList(tk.Frame):
         lab.bind("<Leave>", lambda e, w=lab, n=note: w.configure(fg=(AMBER if n else TXT)))
 
     def _link(self, parent, text, cmd):
-        lab = tk.Label(parent, text=text, bg=self._outer, fg=TXT2, font=f(8), cursor="hand2")
-        lab.pack(side="right", padx=(S(8), 0))
-        lab.bind("<Enter>", lambda e, w=lab: w.configure(fg=BLUE))
-        lab.bind("<Leave>", lambda e, w=lab: w.configure(fg=TXT2))
-        lab.bind("<Button-1>", lambda e: cmd())
+        LinkButton(parent, text, cmd, bg=self._outer, fg=TXT2, hover=BLUE,
+                   font=f(8), padx=2).pack(side="right", padx=(S(6), 0))
 
     def _call(self, fn, *args):
         if fn:

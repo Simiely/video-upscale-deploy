@@ -80,11 +80,12 @@
 | `视频方案启动器.py` | 配置 + 界面装配（PyInstaller 入口；版本号常量 `APP_VER` 在这里；业务在 `controllers/`） |
 | `controllers/` | 后台控制器 `jobs`（任务去重）/ `service`（服务启停）/ `deploy`（部署检查与安装）/ `workflow`（工作流目录扫描与格式判断） |
 | `state.py` | **v1.7.0 新增**：共享运行状态与纯函数（`ServiceState` / `parse_probe`），不 import tkinter |
-| `ui/` | **v1.7.0 拆包**：`base` / `containers` / `controls` / `data` / `dialogs` / `theme` / `widgets/`（深色自绘控件、设计令牌、日志与滚动容器） |
+| `ui/` | **v1.7.0 拆包**：`containers` / `controls` / `data` / `dialogs` / `theme` / `widgets/`（深色自绘控件、设计令牌、日志与滚动容器）；v1.12.0 移除 `base.py`，新增可聚焦文字链接 `LinkButton` |
 | `ui_kit.py` | **兼容门面**：只从 `ui/` 再导出旧名字，旧调用点不用改（**不 import 业务代码**） |
 | `运行时/` | **v1.7.0 拆包**：`基础` / `日志` / `配置` / `环境` / `进程` / `工作流`；`__init__.py` 再导出全部旧名字（**不 import 业务代码，也不 import tkinter**） |
 | `部署清单.py` | **v1.2.23 新增，v1.10.0 扩至 22 项**：部署清单纯数据（`GROUPS` 7 组 + `DEPLOY_ITEMS` 22 项：判定文件 / 期望大小 / 安装脚本 / HF 仓库 / sha256 / 可选 `version` 版本门槛），UI 不自己写死分类 |
-| `部署下载.py` | **v1.5.0 切出**：联网与部署 —— 清单探测、ModelScope 优先 + 8 段并行 + sha256、GitHub 镜像回退、ffmpeg 内置安装、磁盘预检；**代理按源分治**（ModelScope 直连，hf-mirror / GitHub 走代理） |
+| `部署资源.py` | **v1.12.0 拆出**：部署清单探测（22 项）、工作流库与自动同步、部署根解析；`部署下载.py` 保留兼容门面 re-export |
+| `部署下载.py` | **v1.5.0 切出**：下载与安装 —— 分段下载（ModelScope 优先 + 8 段并行 + sha256）、GitHub 镜像回退、ffmpeg 内置安装、磁盘预检；**代理按源分治**（ModelScope 直连，hf-mirror / GitHub 走代理） |
 | `部署卡.py` | **v1.5.0 切出**：App 的「环境」卡 mixin（摘要 / 明细弹窗 / 一键装 / 恢复 / 项内进度），由 `DeployController` 驱动 |
 | `assets/` | **v1.7.0 新增**：应用图标（`launcher-icon.svg` / `launcher.png` / `launcher.ico`，16–256 七档） |
 | `verify_deploy.py` | 部署清单自检：逻辑断言（假环境）+ `--real` 真机盘点 + `--remote` 远端对账，**不参与打包** |

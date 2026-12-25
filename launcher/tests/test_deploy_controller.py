@@ -10,6 +10,7 @@ LAUNCHER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, LAUNCHER)
 
 from controllers.deploy import DeployController  # noqa: E402
+from 运行时 import ProcessRegistry  # noqa: E402
 
 
 class FakeJobs:
@@ -25,9 +26,19 @@ class FakeProc:
     def __init__(self, returncode=0, lines=()):
         self.returncode = returncode
         self.stdout = list(lines)
+        self.pid = 4321
+        self.terminated = False
+
+    def poll(self):
+        return None if self.returncode is None else self.returncode
 
     def wait(self):
         return self.returncode
+
+    def terminate(self):
+        self.terminated = True
+        if self.returncode is None:
+            self.returncode = 1
 
 
 def make(config=None):
@@ -129,6 +140,69 @@ class TestDeployController(unittest.TestCase):
         self.assertFalse(ctl.running)
         self.assertEqual(restored, [True])
         self.assertTrue(any("新复制 2 个" in m for m, _ in logs))
+
+    def test_退出清理全部登记子进程(self):
+        ctl, _, _, _, _, _ = make()
+        killed = []
+        ctl._children = ProcessRegistry(kill=lambda pid: killed.append(pid) or True)
+        p = FakeProc(None)
+        p.pid = 5566
+        ctl._children.add(p)
+        ctl.running = True
+        self.assertTrue(ctl.busy())
+        ctl.shutdown()
+        self.assertIn(5566, killed)
+        self.assertFalse(ctl.running)
+        self.assertFalse(ctl.busy())
+
+    def test_下载把登记表传给hf_pull(self):
+        ctl, _, _, _, _, _ = make()
+        item = {"key": "k", "name": "模型", "hf": "repo", "root": "comfy_dir",
+                "check": ["a.bin"], "expect": [5], "sha256": [None]}
+        ctl.running = True
+        with mock.patch("controllers.deploy.dl.hf_paths_of", return_value=["a.bin"]), \
+             mock.patch("controllers.deploy.dl.expects_of", return_value=[5]), \
+             mock.patch("controllers.deploy.dl.sha256_of", return_value=[None]), \
+             mock.patch("controllers.deploy.dw.hf_pull",
+                        return_value=(True, 5, "ok")) as pull:
+            ctl._run_download(item, ctl.config["comfy_dir"])
+        self.assertIs(pull.call_args.kwargs["registry"], ctl._children)
+
+    def test_下载在关闭登记表后不再拉起hf_pull(self):
+        ctl, logs, _, _, _, _ = make()
+        ctl._children.shutdown()
+        item = {"key": "k", "name": "模型", "hf": "repo", "root": "comfy_dir",
+                "check": ["a.bin"], "expect": [5], "sha256": [None]}
+        ctl.running = True
+        with mock.patch("controllers.deploy.dl.hf_paths_of", return_value=["a.bin"]), \
+             mock.patch("controllers.deploy.dl.expects_of", return_value=[5]), \
+             mock.patch("controllers.deploy.dl.sha256_of", return_value=[None]), \
+             mock.patch("controllers.deploy.dw.hf_pull") as pull:
+            ctl._run_download(item, ctl.config["comfy_dir"])
+        pull.assert_not_called()
+        self.assertFalse(ctl.running)
+        self.assertTrue(any("已取消" in m for m, _ in logs))
+
+    def test_内置安装器同样传登记表(self):
+        ctl, _, _, _, _, _ = make()
+        ctl.running = True
+        with mock.patch("controllers.deploy.dw.install_ffmpeg",
+                        return_value=(True, "ok")) as inst:
+            ctl._run_builtin({"key": "ffmpeg", "name": "ffmpeg"})
+        self.assertIs(inst.call_args.kwargs["registry"], ctl._children)
+        self.assertFalse(ctl.running)
+
+    def test_盘点与工作流同步经控制器路由(self):
+        ctl, _, _, _, _, _ = make()
+        rows = [("k", "模型", "缺失", "", 5, 0, "")]
+        with mock.patch("controllers.deploy.dw.deploy_inventory",
+                        return_value=rows) as inv, \
+             mock.patch("controllers.deploy.dw.auto_sync_workflows",
+                        return_value=(1, 2, "ok")) as sync:
+            self.assertIs(ctl.inventory(), rows)
+            self.assertEqual(ctl.sync_workflows(), (1, 2, "ok"))
+        inv.assert_called_once_with(ctl.config)
+        sync.assert_called_once_with(ctl.config)
 
     def test_进度更新行并每十个百分点记日志(self):
         ctl, logs, rows, _, _, _ = make()

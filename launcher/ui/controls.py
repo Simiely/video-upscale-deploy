@@ -1,58 +1,67 @@
 # -*- coding: utf-8 -*-
-"""基础控件：按钮 / 进度条。
+"""基础控件：原生 Tk 按钮 + 直角进度条。
 
-全部 Canvas 自绘，只依赖 tkinter 与 ui.theme / ui.base。
+按钮直接用 tk.Button（保留键盘触发、焦点与原生按下反馈），不再用 Canvas 自绘；
+配色只负责深色主题，形状全部交给 Tk 原生控件与直角边框。
 """
 import tkinter as tk
 from tkinter import font as tkfont
 
-from ui.base import border_of, round_pts
 from ui.theme import (
-    S, f, BG, CARD, CARD2, BORDER, HOVER, TXT,
-    BLUE, MUTED, lighten,
+    S, f, CARD2, BORDER, HOVER, TXT, TXT2, BLUE, DARKTX, MUTED, DISABLED, lighten,
 )
 
 
-# ---------------------------------------------------------------- 圆角按钮 / 胶囊
-class RButton(tk.Canvas):
-    """自绘圆角按钮。stretch=True 时撑满父容器宽度；fill="transparent" 为幽灵按钮。"""
+class RButton(tk.Button):
+    """深色主题的 tk.Button 薄封装，兼容旧调用参数。
+
+    stretch=True 只作为布局提示（调用方照旧 pack(fill="x", expand=True)）；
+    minwidth 用 padx 折算成最小像素宽度；set_text / set_state / set_fill 保留。
+    """
 
     def __init__(self, master, text="", command=None, *, fill=CARD2, fg=TXT,
                  hover=None, border=BORDER, radius=None, padx=None, pady=None,
-                 font=None, outer=BG, stretch=False, align="center",
+                 font=None, outer=None, stretch=False, align="center",
                  chevron=False, minwidth=0, state="normal", height=None):
         self._font = font or f(10)
         self._padx = S(padx if padx is not None else 14)
-        self._pady = S(pady if pady is not None else 7)
-        meas = tkfont.Font(font=self._font)
-        tw = meas.measure(text)
-        th = meas.metrics("linespace")
-        w0 = max(tw + self._padx * 2 + (S(18) if chevron else 0), S(minwidth))
-        h0 = height if height is not None else th + self._pady * 2
-        super().__init__(master, width=w0, height=h0, bg=outer, highlightthickness=0, bd=0)
-        self._w0, self._h0 = w0, h0
-        self._fill, self._fg, self._border = fill, fg, border
-        self._hover = hover if hover is not None else (
-            lighten(fill, 0.10) if fill and fill != "transparent" else HOVER)
-        self._r = radius if radius is not None else S(8)
-        self._text, self._align, self._chevron = text, align, chevron
-        self._cmd, self._state, self._stretch = command, state, stretch
-        self._over = False
-        self.bind("<Configure>", lambda e: self._draw())
-        self.bind("<Enter>", self._on_enter)
-        self.bind("<Leave>", self._on_leave)
-        self.bind("<Button-1>", self._on_click)
-        self._draw()
+        self._pady = S(pady if pady is not None else 6)
+        self._outer = outer
+        self._fill = fill
+        self._fg = fg
+        self._border = border
+        self._hover = hover
+        self._text = text
+        self._state = state
+        self._cmd = command
+        self._minwidth = S(minwidth)
+        self._chevron = chevron
+        self._stretch = stretch
+        self._align = align
+        self._update_metrics()
+        bg = self._resolve_bg(fill)
+        border_col = border if border not in (None, "transparent") else bg
+        super().__init__(
+            master, text=text, command=command, font=self._font,
+            bg=bg, fg=fg, activebackground=self._hover_bg(),
+            activeforeground=fg, disabledforeground=DISABLED,
+            relief="flat", bd=0, highlightthickness=1,
+            highlightbackground=border_col, highlightcolor=BLUE,
+            padx=self._btn_padx, pady=self._pady,
+            anchor="w" if align == "w" else "center",
+            takefocus=True, state=state,
+        )
 
-    # --- 对外 ---
+    # --- 兼容旧接口 ---
     def set_text(self, text):
         self._text = text
-        self._draw()
+        self.configure(text=text)
+        self._update_metrics()
+        self.configure(padx=self._btn_padx)
 
     def set_state(self, state):
         self._state = state
-        self.configure(cursor="hand2" if state == "normal" and self._cmd else "arrow")
-        self._draw()
+        self.configure(state=state)
 
     def set_fill(self, fill, fg=None, border=None):
         self._fill = fill
@@ -60,67 +69,60 @@ class RButton(tk.Canvas):
             self._fg = fg
         if border is not None:
             self._border = border
-        self._hover = lighten(fill, 0.10) if fill and fill != "transparent" else HOVER
-        self._draw()
+        border_col = self._border if self._border not in (None, "transparent") else self._resolve_bg(fill)
+        self.configure(bg=self._resolve_bg(fill), fg=self._fg,
+                       activebackground=self._hover_bg(),
+                       activeforeground=self._fg, highlightbackground=border_col)
 
     # --- 内部 ---
-    def _size(self):
-        w = self.winfo_width() if self._stretch else self._w0
-        h = self.winfo_height() if self._stretch else self._h0
-        if w <= 1:
-            w = self._w0
-        if h <= 1:
-            h = self._h0
-        return w, h
-
-    def _on_enter(self, _=None):
-        if self._state == "normal" and self._cmd:
-            self._over = True
-            self.configure(cursor="hand2")
-            self._draw()
-
-    def _on_leave(self, _=None):
-        self._over = False
-        self._draw()
-
-    def _on_click(self, _=None):
-        if self._state == "normal" and self._cmd:
-            self._cmd()
-
-    def _draw(self):
-        w, h = self._size()
-        self.delete("all")
-        fill, fg = self._fill, self._fg
-        border = border_of(self._border)
-        if self._state == "disabled":
-            if fill != "transparent":
-                fill = CARD2
-            fg = MUTED
-        elif self._over:
-            fill = self._hover
+    def _resolve_bg(self, fill):
         if fill == "transparent":
-            if border:
-                self.create_polygon(round_pts(S(1), S(1), w - S(2), h - S(2), self._r),
-                                    smooth=True, fill="", outline=border, width=1)
+            return self._outer or self.master.cget("bg")
+        return fill
+
+    def _hover_bg(self):
+        if self._hover:
+            return self._hover
+        bg = self._resolve_bg(self._fill)
+        return lighten(bg, 0.10) if bg and bg != "transparent" else HOVER
+
+    def _update_metrics(self):
+        meas = tkfont.Font(font=self._font)
+        tw = meas.measure(self._text)
+        th = meas.metrics("linespace")
+        extra = S(18) if self._chevron else 0
+        self._w0 = max(tw + self._padx * 2 + extra, self._minwidth)
+        self._h0 = th + self._pady * 2
+        if self._minwidth:
+            self._btn_padx = max(self._padx, (self._minwidth - tw - extra) // 2)
         else:
-            self.create_polygon(round_pts(S(1), S(1), w - S(2), h - S(2), self._r),
-                                smooth=True, fill=fill, outline=border or fill, width=1)
-        tx = self._padx if self._align == "w" else w / 2
-        self.create_text(tx, h / 2, text=self._text, fill=fg, font=self._font,
-                         anchor=("w" if self._align == "w" else "center"))
-        if self._chevron:
-            cx, cy = w - S(14), h / 2
-            self.create_line(cx - S(4), cy - S(2), cx, cy + S(2), cx + S(4), cy - S(2),
-                             fill=fg if self._state == "normal" else MUTED,
-                             width=max(1, S(2)), capstyle="round", joinstyle="round")
+            self._btn_padx = self._padx
 
 
-# ---------------------------------------------------------------- 进度条
+class LinkButton(tk.Button):
+    """文字链接样式的原生 tk.Button：外观像标签，但可 Tab 聚焦、空格/回车触发。"""
+
+    def __init__(self, master, text, command=None, *, fg=TXT2, hover=TXT,
+                 bg=None, font=None, padx=2, pady=0):
+        base_bg = bg if bg is not None else master.cget("bg")
+        super().__init__(
+            master, text=text, command=command, font=font or f(9),
+            bg=base_bg, fg=fg, activebackground=base_bg, activeforeground=hover,
+            relief="flat", bd=0, highlightthickness=1,
+            highlightbackground=base_bg, highlightcolor=BLUE,
+            padx=S(padx), pady=S(pady), cursor="hand2", takefocus=True,
+            disabledforeground=DISABLED,
+        )
+        self._fg, self._hover = fg, hover
+        self.bind("<Enter>", lambda _e: self.configure(fg=self._hover))
+        self.bind("<Leave>", lambda _e: self.configure(fg=self._fg))
+
+
 class ProgressBar(tk.Canvas):
-    """细长圆角进度条。"""
+    """细长直角进度条。"""
 
-    def __init__(self, master, *, outer=CARD, track=CARD2, bar=BLUE, height=None):
-        h = height if height is not None else S(8)
+    def __init__(self, master, *, outer=CARD2, track=CARD2, bar=BLUE, height=None):
+        h = height if height is not None else S(6)
         super().__init__(master, height=h, bg=outer, highlightthickness=0, bd=0)
         self._track, self._bar = track, bar
         self.pct = 0.0
@@ -135,11 +137,8 @@ class ProgressBar(tk.Canvas):
         h = self.winfo_height()
         if w <= 1 or h <= 1:
             return
-        r = h / 2
         self.delete("all")
-        self.create_polygon(round_pts(0, 0, w, h, r), smooth=True,
-                            fill=self._track, outline=self._track)
+        self.create_rectangle(0, 0, w, h, fill=self._track, outline=self._track)
         fw = int(w * self.pct / 100.0)
-        if fw > 1:
-            self.create_polygon(round_pts(0, 0, fw, h, r), smooth=True,
-                                fill=self._bar, outline=self._bar)
+        if fw > 0:
+            self.create_rectangle(0, 0, fw, h, fill=self._bar, outline=self._bar)

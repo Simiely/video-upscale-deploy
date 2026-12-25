@@ -14,6 +14,7 @@ LAUNCHER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, LAUNCHER)
 
 from ui.theme import BG  # noqa: E402
+from ui.controls import LinkButton  # noqa: E402
 from ui.widgets import LogView, ScrollFrame  # noqa: E402
 
 
@@ -91,6 +92,16 @@ class TestLogView(_TkCase):
         view.drain()
         self.assertEqual(seen, [" hello"])
         view.destroy()
+
+
+class TestLinkButton(_TkCase):
+    def test_可键盘聚焦且可触发(self):
+        calls = []
+        btn = LinkButton(self.root, "清空", lambda: calls.append(1), bg=BG)
+        self.assertNotEqual(str(btn.cget("takefocus")), "0")
+        btn.invoke()
+        self.assertEqual(calls, [1])
+        btn.destroy()
 
 
 if __name__ == "__main__":

@@ -13,15 +13,27 @@ class JobRunner:
         self._post = post                 # 通常是 self.uiqueue.put
         self._busy = set()
         self._lock = threading.Lock()
+        self._closed = False
+
+    @property
+    def closed(self):
+        with self._lock:
+            return self._closed
+
+    def shutdown(self):
+        """退出路径：拒绝新任务，返回仍在运行的任务名（不强杀线程，靠 daemon 退出）。"""
+        with self._lock:
+            self._closed = True
+            return sorted(self._busy)
 
     def is_busy(self, name):
         with self._lock:
             return name in self._busy
 
     def submit(self, name, fn, *, on_done=None, on_error=None):
-        """返回 False 表示同名任务还在跑；True 表示已启动。"""
+        """返回 False 表示同名任务还在跑或已关闭；True 表示已启动。"""
         with self._lock:
-            if name in self._busy:
+            if self._closed or name in self._busy:
                 return False
             self._busy.add(name)
 

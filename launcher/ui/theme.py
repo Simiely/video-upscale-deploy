@@ -14,7 +14,7 @@ from tkinter import font as tkfont
 
 @dataclass(frozen=True)
 class Theme:
-    """深色 Fluent 主题的颜色角色。"""
+    """深色极简主题的颜色角色。"""
 
     bg: str = "#15171c"          # 页面底色
     card: str = "#232730"        # 卡片
@@ -30,7 +30,8 @@ class Theme:
     amber: str = "#e3b341"
     red: str = "#f85149"
     dark_text: str = "#0b1220"   # 亮底上的深色字
-    muted: str = "#5b6270"
+    muted: str = "#5b6270"       # 日志 dim / 次要说明
+    disabled: str = "#7d8797"    # 禁用按钮文字（比 muted 更清楚，保证可读）
 
 
 THEME = Theme()
@@ -52,6 +53,7 @@ AMBER = THEME.amber
 RED = THEME.red
 DARKTX = THEME.dark_text
 MUTED = THEME.muted
+DISABLED = THEME.disabled
 
 SCALE = 1.0                     # DPI 缩放系数（init_scaling 里按实际 DPI 计算）
 UIFONT = "Microsoft YaHei UI"

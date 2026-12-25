@@ -6,6 +6,7 @@
 """
 import os
 import subprocess
+import threading
 
 from 运行时.基础 import NO_WINDOW
 
@@ -83,12 +84,85 @@ def find_main_py_pids():
     return out
 
 
-def kill_pid(pid):
+def kill_pid(pid, timeout=10):
     """强杀一个进程树。外部服务手里没有句柄、也没法优雅关，直接 taskkill /T /F。"""
-    r = subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                       creationflags=NO_WINDOW)
+    try:
+        r = subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=timeout, creationflags=NO_WINDOW)
+    except Exception:        # taskkill 超时 / 进程已消失：调用方按 False 处理
+        return False
     return r.returncode == 0
+
+
+class ProcessRegistry:
+    """登记后台任务拉起的所有子进程，退出时统一按进程树清理。
+
+    设计目的：`hf_pull` / `install_ffmpeg` 内部会直接起 curl，不能只靠
+    DeployController.proc 一个句柄；否则退出后这些子进程会继续占网络、写文件。
+    - add(proc)：登记；若 registry 已关闭则立即杀掉并返回 False（不再允许新任务启动）。
+    - shutdown()：标记关闭并杀掉所有仍存活的已登记进程树；幂等。
+    - 线程安全：下载线程和 UI 退出线程可能同时访问。
+    """
+
+    def __init__(self, kill=None):
+        self._lock = threading.Lock()
+        self._procs = []
+        self._closed = False
+        self._kill = kill or kill_pid
+
+    @property
+    def closed(self):
+        with self._lock:
+            return self._closed
+
+    def add(self, proc):
+        with self._lock:
+            closed = self._closed
+            if not closed:
+                self._procs.append(proc)
+        if closed:
+            self._kill_proc(proc)
+            return False
+        return True
+
+    def active(self):
+        with self._lock:
+            procs = list(self._procs)
+        return [p for p in procs if self._alive(p)]
+
+    def shutdown(self):
+        with self._lock:
+            self._closed = True
+            procs, self._procs = self._procs, []
+        for proc in procs:
+            self._kill_proc(proc)
+
+    def _kill_proc(self, proc):
+        if not self._alive(proc):
+            return
+        pid = getattr(proc, "pid", None)
+        killed = False
+        if pid:
+            try:
+                killed = bool(self._kill(pid))
+            except Exception:          # 清理路径：单个进程杀失败不能拖垮其余
+                killed = False
+        if not killed:
+            try:
+                proc.terminate()
+            except Exception:
+                pass      # 进程可能已退出 / 没有 terminate 句柄，退出清理不再补救
+
+    @staticmethod
+    def _alive(proc):
+        poll = getattr(proc, "poll", None)
+        if poll is None:
+            return True
+        try:
+            return poll() is None
+        except Exception:
+            return False
 
 
 def short_cmd(cmd, limit=70):

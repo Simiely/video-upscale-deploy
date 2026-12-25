@@ -1,21 +1,20 @@
 # -*- coding: utf-8 -*-
 """ComfyUI 启动器 —— 只管把 ComfyUI 拉起来，工作流在 ComfyUI 里跑。
 
-界面（v1.9.0 单页）：
-  顶部品牌 + 状态 / 版本 · 显存 + 设置
+界面（v1.9.0 单页，深色原始 Tk 极简版）：
+  顶栏：标题 + 状态 / 刷新 / 设置
   服务卡：启动 / 重启、打开网页、停止
-  工作流卡：目录、数量与格式结论、打开文件夹、刷新
+  工作流卡：目录、数量与格式结论、打开文件夹
   环境卡：部署检查摘要（含底座版本升级）、查看并处理
   底部：运行日志 + 进度
 
-纯 tkinter 自绘（圆角卡片 + 阴影 + 圆角按钮），零第三方依赖。
+纯 tkinter 原生控件（直角面板 + tk.Button），零第三方依赖。
 运行统一在 ComfyUI 左下角「工作流」里进行；本程序不推送、不提交 /prompt。
 """
 import json
 import os
 import queue
 import sys
-import subprocess
 
 import tkinter as tk
 from tkinter import messagebox
@@ -24,6 +23,7 @@ import ui_kit
 from ui import branding
 import 运行时 as rt
 import 部署下载 as dw
+import 部署卡
 from controllers.jobs import JobRunner
 from controllers.service import ServiceController
 from controllers.deploy import DeployController
@@ -31,15 +31,14 @@ from controllers.workflow import WorkflowController
 from ui_kit import (
     S, f,
     BG, CARD, CARD2, BORDER, TXT, TXT2,
-    BLUE, GREEN, AMBER, MUTED,
-    RoundedFrame, RButton, swatch_text,
-    ProgressBar, LogView,
+    BLUE, DARKTX, GREEN, AMBER, MUTED,
+    Panel, RButton, LinkButton, ProgressBar, LogView,
 )
 
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.10.3"                                 # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.12.0"                                 # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -81,9 +80,6 @@ if os.path.exists(_cfg_path):                       # 允许用同名 JSON 覆�
             CONFIG.update(json.load(_fh))
     except Exception as e:
         print("配置文件读取失败，用默认值：", e)
-
-import 部署卡
-部署卡.CONFIG = CONFIG      # 部署卡是 App 的基类，与主程序共用同一个配置字典
 
 strip_ansi = rt.strip_ansi        # 日志清洗：剥掉 ComfyUI 新版注入的 ANSI 颜色码
 
@@ -197,7 +193,7 @@ class App(部署卡.部署卡):
         同步完刷新工作流卡；出错只记一行警告，不阻塞启动。
         """
         try:
-            added, updated, msg = dw.auto_sync_workflows(CONFIG)
+            added, updated, msg = self.deploy.sync_workflows()
             if added or updated:
                 parts = []
                 if added:
@@ -230,85 +226,71 @@ class App(部署卡.部署卡):
 
     def _build_topbar(self, parent):
         bar = tk.Frame(parent, bg=BG)
-        bar.grid(row=0, column=0, sticky="ew", pady=(0, S(12)))
-        left = tk.Frame(bar, bg=BG)
-        left.pack(side="left")
-        swatch_text(left, 34, BLUE, "V", outer=BG, radius=S(9), font=f(12, True)).pack(side="left")
-        tk.Label(left, text="ComfyUI 启动器", bg=BG, fg=TXT, font=f(12, True)).pack(
-            side="left", padx=(S(10), 0))
+        bar.grid(row=0, column=0, sticky="ew", pady=(0, S(10)))
+        tk.Label(bar, text="ComfyUI 启动器", bg=BG, fg=TXT, font=f(10, True)).pack(side="left")
         right = tk.Frame(bar, bg=BG)
         right.pack(side="right")
         self.stat_lab = tk.Label(right, text="", bg=BG, fg=MUTED, font=f(8))
         self.stat_lab.pack(side="left", padx=(0, S(10)))
+        RButton(right, text="刷新", command=self._refresh_all, fill=CARD2, fg=TXT,
+                outer=BG, font=f(9), pady=4, minwidth=56).pack(side="left", padx=(0, S(6)))
         RButton(right, text="设置", command=self._open_settings_window, fill=CARD2, fg=TXT,
-                outer=BG, font=f(9), pady=6, minwidth=64).pack(side="left")
+                outer=BG, font=f(9), pady=4, minwidth=56).pack(side="left")
+
+    def _refresh_all(self):
+        self._refresh_workflows(verbose=True)
+        self._refresh_deploy(verbose=True)
 
     # ---- 服务卡 ----
     def _build_service_card(self, parent):
         """ComfyUI 服务卡：状态、地址、三个动作。"""
-        card = RoundedFrame(parent, outer=BG, pad=(6, 6))
+        card = Panel(parent, outer=BG, pad=(10, 8))
         card.grid(row=1, column=0, sticky="ew")
         self.svc_card = card
         b = card.body
 
         head = tk.Frame(b, bg=CARD)
         head.pack(fill="x")
-        self.svc_dot = tk.Canvas(head, width=S(9), height=S(9), bg=CARD,
-                                 highlightthickness=0, bd=0)
-        self._dot_id = self.svc_dot.create_oval(0, 0, S(9), S(9), fill=GREEN, outline="")
-        self.svc_dot.pack(side="left", padx=(0, S(10)))
         tk.Label(head, text="ComfyUI 服务", bg=CARD, fg=TXT, font=f(10, True)).pack(side="left")
-        self.svc_pill = tk.Label(head, text="未运行", bg=CARD2, fg=MUTED, font=f(9, True),
-                                 padx=S(9), pady=S(2))
+        self.svc_pill = tk.Label(head, text="未运行", bg=CARD, fg=MUTED, font=f(9, True))
         self.svc_pill.pack(side="left", padx=(S(10), 0))
 
         self.svc_url = tk.Label(b, text=CONFIG["comfy_url"], bg=CARD, fg=TXT2, font=f(8),
                                 anchor="w")
-        self.svc_url.pack(fill="x", pady=(S(7), S(9)))
+        self.svc_url.pack(fill="x", pady=(S(6), S(8)))
 
         row = tk.Frame(b, bg=CARD)
         row.pack(fill="x")
         self.btn_primary = RButton(row, text="启动服务", command=self.service.primary_service,
-                                   fill=CARD2, fg=TXT, outer=CARD, font=f(9), pady=6,
-                                   minwidth=150, stretch=True)
+                                   fill=BLUE, fg=DARKTX, border=None, outer=CARD, font=f(9),
+                                   pady=6, minwidth=150, stretch=True)
         self.btn_primary.pack(side="left", fill="x", expand=True)
         RButton(row, text="打开网页", command=self.service.open_web, fill=CARD2, fg=TXT,
                 outer=CARD, font=f(9), pady=6, minwidth=150, stretch=True).pack(
-                    side="left", fill="x", expand=True, padx=(S(8), 0))
+                    side="left", fill="x", expand=True, padx=(S(6), 0))
         self.btn_stop = RButton(row, text="停止服务", command=self.service.stop, fill=CARD2,
                                 fg=TXT, outer=CARD, font=f(9), pady=6, state="disabled",
                                 minwidth=150, stretch=True)
-        self.btn_stop.pack(side="left", fill="x", expand=True, padx=(S(8), 0))
+        self.btn_stop.pack(side="left", fill="x", expand=True, padx=(S(6), 0))
 
     # ---- 工作流卡 ----
     def _build_workflow_card(self, parent):
-        card = RoundedFrame(parent, outer=BG, pad=(6, 6))
-        card.grid(row=0, column=0, sticky="nsew", padx=(0, S(7)))
+        card = Panel(parent, outer=BG, pad=(10, 8))
+        card.grid(row=0, column=0, sticky="nsew", padx=(0, S(6)))
         b = card.body
 
         head = tk.Frame(b, bg=CARD)
         head.pack(fill="x")
-        swatch_text(head, 28, BLUE, "◈", outer=CARD, radius=S(8), font=f(12)).pack(side="left")
-        tk.Label(head, text="工作流", bg=CARD, fg=TXT, font=f(10, True)).pack(
-            side="left", padx=(S(9), 0))
+        tk.Label(head, text="工作流", bg=CARD, fg=TXT, font=f(10, True)).pack(side="left")
         self.wf_sum = tk.Label(head, text="扫描中…", bg=CARD, fg=TXT2, font=f(8))
         self.wf_sum.pack(side="right")
 
         self.wf_path = tk.Label(b, text=rt.workflow_display_dir(CONFIG), bg=CARD, fg=TXT2, font=f(8),
                                 anchor="w", justify="left", wraplength=S(380))
-        self.wf_path.pack(fill="x", pady=(S(8), S(9)))
+        self.wf_path.pack(fill="x", pady=(S(6), S(8)))
 
-        row = tk.Frame(b, bg=CARD)
-        row.pack(fill="x")
-        RButton(row, text="打开工作流文件夹", command=self._open_wf_dir, fill=CARD2, fg=TXT,
-                outer=CARD, font=f(9), pady=6, stretch=True).pack(
-                    side="left", fill="x", expand=True)
-        RButton(row, text="刷新", command=lambda: self._refresh_workflows(verbose=True),
-                fill="transparent", fg=TXT, border=BORDER, outer=CARD, font=f(9), pady=6,
-                minwidth=64).pack(side="left", padx=(S(8), 0))
-
-        tk.Label(b, text="按模型分文件夹 · 把 JSON 拖进 ComfyUI 画布即可使用", bg=CARD, fg=TXT2,
-                 font=f(8), anchor="w").pack(fill="x", pady=(S(8), 0))
+        RButton(b, text="打开工作流文件夹", command=self._open_wf_dir, fill=CARD2, fg=TXT,
+                outer=CARD, font=f(9), pady=6, stretch=True).pack(fill="x")
 
     def _refresh_workflows(self, verbose=False):
         """扫描 ComfyUI 工作流目录：显示数量与格式结论。"""
@@ -398,9 +380,9 @@ class App(部署卡.部署卡):
         self.log("[设置] %s = %s" % (rt.field_label(key), value), "hi")
         self.log(*rt.probe_line(CONFIG, key))
         self.settings.set_items(rt.config_items(CONFIG))
-        if key in ("comfy_dir", "comfy_workflows_dir"):
+        if key in ("comfy_dir", "workflow_library_dir", "comfy_workflows_dir"):
             self._refresh_workflows(verbose=True)
-        if key in ("comfy_dir", "comfy_py", "deploy_root"):
+        if key in ("comfy_dir", "comfy_py", "deploy_root", "workflow_library_dir"):
             self._refresh_deploy()
         return None
 
@@ -422,20 +404,17 @@ class App(部署卡.部署卡):
     # ---- 底：运行日志 ----
     def _build_logpane(self, parent):
         holder = tk.Frame(parent, bg=BG)
-        holder.grid(row=3, column=0, sticky="nsew", pady=(S(12), 0))
+        holder.grid(row=3, column=0, sticky="nsew", pady=(S(10), 0))
 
-        pane = RoundedFrame(holder, outer=BG, pad=(4, 4), radius=S(12))
+        pane = Panel(holder, outer=BG, pad=(10, 8))
         pane.pack(fill="both", expand=True)
         b = pane.body
 
         head = tk.Frame(b, bg=CARD)
-        head.pack(fill="x", pady=(0, S(8)))
+        head.pack(fill="x", pady=(0, S(6)))
         tk.Label(head, text="运行日志", bg=CARD, fg=TXT, font=f(10, True)).pack(side="left")
-        clr = tk.Label(head, text="清空", bg=CARD, fg=TXT2, font=f(9), cursor="hand2")
-        clr.pack(side="right")
-        clr.bind("<Enter>", lambda e: clr.configure(fg=TXT))
-        clr.bind("<Leave>", lambda e: clr.configure(fg=TXT2))
-        clr.bind("<Button-1>", lambda e: self.clear_log())
+        LinkButton(head, text="清空", command=self.clear_log, bg=CARD,
+                   font=f(9)).pack(side="right")
         tk.Frame(b, height=1, bg=BORDER).pack(fill="x")
 
         self.logtxt = LogView(
@@ -446,11 +425,11 @@ class App(部署卡.部署卡):
 
         tk.Frame(b, height=1, bg=BORDER).pack(fill="x")
         foot = tk.Frame(b, bg=CARD)
-        foot.pack(fill="x", pady=(S(8), 0))
+        foot.pack(fill="x", pady=(S(6), 0))
         self.pbar = ProgressBar(foot, outer=CARD)
         self.pbar.pack(fill="x")
         stat = tk.Frame(foot, bg=CARD)
-        stat.pack(fill="x", pady=(S(6), 0))
+        stat.pack(fill="x", pady=(S(4), 0))
         tk.Label(stat, text="进度", bg=CARD, fg=TXT2, font=f(8)).pack(side="left")
         self.pct_lab = tk.Label(stat, text="空闲", bg=CARD, fg=TXT2, font=f(8))
         self.pct_lab.pack(side="right")
@@ -514,14 +493,12 @@ class App(部署卡.部署卡):
 
     def _apply_probe(self, st):
         alive, starting, own = st.alive, st.starting, st.own
-        color = GREEN if alive else (AMBER if starting else MUTED)
-        self.svc_dot.itemconfigure(self._dot_id, fill=color)
         if alive:
-            self.svc_pill.configure(text="运行中", bg="#173a25", fg=GREEN)
+            self.svc_pill.configure(text="运行中", fg=GREEN)
         elif starting:
-            self.svc_pill.configure(text="启动中…", bg="#3a3320", fg=AMBER)
+            self.svc_pill.configure(text="启动中…", fg=AMBER)
         else:
-            self.svc_pill.configure(text="未运行", bg=CARD2, fg=MUTED)
+            self.svc_pill.configure(text="未运行", fg=MUTED)
         self.stat_lab.configure(
             text=("v%s · %s" % (st.version, st.gpu)) if alive and st.gpu
             else (st.gpu if st.gpu else ""))
@@ -538,25 +515,26 @@ class App(部署卡.部署卡):
 
     # ================================================================ 退出
     def on_close(self):
-        self._closing = True
+        """退出流程：先问完所有确认，再置 _closing 并清理。
+
+        顺序很重要：_closing 为真时 _drain_log 不再续排心跳；如果先置位再弹
+        确认框，用户在"部署还在跑"选取消后日志/状态回调会永久停摆，而且之前
+        已经答应的"关闭服务"也已产生副作用。先收集所有选择，确认退出后再执行。
+        """
+        close_service = False
         if self.service.own:
-            if messagebox.askyesno("关闭服务", "要一并关闭 ComfyUI 服务吗？"):
-                self.service.terminate_own()
-        dp = self.deploy.proc
-        deploy_busy = (dp is not None and dp.poll() is None) or self.deploy.running
+            close_service = messagebox.askyesno("关闭服务", "要一并关闭 ComfyUI 服务吗？")
+        deploy_busy = self.deploy.busy()
         if deploy_busy:
             if not messagebox.askyesno("部署还在跑",
                                        "安装/下载还没结束，退出会中断它。确定退出吗？"):
-                self._closing = False
                 return
-            # 只 terminate PowerShell 不够：它还会拉起 python/pip 子进程。
-            # 用 taskkill /T 连整棵进程树一起收掉。
-            if dp is not None and dp.poll() is None:
-                try:
-                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(dp.pid)],
-                                   creationflags=rt.NO_WINDOW, timeout=10)
-                except Exception:
-                    pass
+
+        self._closing = True
+        self.jobs.shutdown()                   # 先拒绝新任务，避免退出清理期间又派发后台工作
+        self.service.shutdown(close_service)   # 禁止再拉起；按选择终止自有服务
+        if deploy_busy:
+            self.deploy.shutdown()     # 登记表里的 PowerShell / curl 全部按进程树清理
         self.logfile.close()          # 落盘旁路：退出前 flush
         self.root.destroy()
 

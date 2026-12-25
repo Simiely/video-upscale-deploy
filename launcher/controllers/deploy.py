@@ -27,6 +27,7 @@ class DeployController:
 
         self.running = False
         self.proc = None
+        self._children = rt.ProcessRegistry()
         self._pct = -10
         self._last_log = 0
         self._mark = (0, 0)
@@ -95,7 +96,36 @@ class DeployController:
                  % (item["name"], item["hf"]), "hi")
         self._start(self._run_download, item, root)
 
-    # ---------------------------------------------------------------- 任务启动
+    # ---------------------------------------------------------------- 清单与同步
+    def inventory(self):
+        """本机部署盘点。UI 只走控制器，不再直接 import 部署下载。"""
+        return dw.deploy_inventory(self.config)
+
+    def sync_workflows(self):
+        """启动时静默同步内置工作流模板。返回 (新增, 更新, 说明)。"""
+        return dw.auto_sync_workflows(self.config)
+
+    # ---------------------------------------------------------------- 退出清理
+    def busy(self):
+        """部署是否仍在进行（安装/下载/恢复，或任一已登记子进程还活着）。"""
+        if self.running:
+            return True
+        p = self.proc
+        if p is not None and p.poll() is None:
+            return True
+        return bool(self._children.active())
+
+    def shutdown(self):
+        """退出路径：关闭登记表并杀掉全部已登记子进程树（含 curl / PowerShell）。"""
+        self._children.shutdown()
+        p = self.proc
+        if p is not None and p.poll() is None:
+            try:
+                rt.kill_pid(p.pid)
+            except Exception:
+                pass      # 退出路径：保底清理失败不该阻止窗口关闭
+        self.running = False
+
     def _start(self, fn, *args):
         self.running = True
         if not self.jobs.submit("deploy", lambda: fn(*args)):
@@ -143,6 +173,9 @@ class DeployController:
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, encoding="utf-8", errors="replace", bufsize=1,
                 creationflags=rt.NO_WINDOW)
+            if not self._children.add(proc):
+                self.log("[部署] 已取消：启动器正在退出", "warn")
+                return
             self.proc = proc
             for line in proc.stdout:
                 self.log("[部署] " + strip_ansi(line).rstrip(), "dim")
@@ -166,7 +199,8 @@ class DeployController:
             ok, msg = dw.install_ffmpeg(
                 self.config,
                 on_progress=lambda cur, tot, k=item["key"]: self.item_progress(
-                    k, "安装", cur, tot))
+                    k, "安装", cur, tot),
+                registry=self._children)
             self.log("[部署] %s：%s" % (item["name"], msg), "ok" if ok else "err")
         except Exception as exc:
             self.log("[部署] %s 安装异常：%s" % (item["name"], exc), "err")
@@ -197,13 +231,17 @@ class DeployController:
             exps = dl.expects_of(item)
             shas = dl.sha256_of(item)
             for rel, hf_path, exp, sha in zip(files, paths, exps, shas):
+                if self._children.closed:
+                    self.log("[部署] 已取消：启动器正在退出", "warn")
+                    return
                 dest = os.path.join(root, rel.replace("/", os.sep))
                 self.log("[部署] 下载 %s（%s）"
                          % (hf_path, rt.human_size(exp) if exp else "大小未知"), "dim")
                 ok, size, msg = dw.hf_pull(
                     item["hf"], hf_path, dest, expect=exp, sha256=sha,
                     on_progress=lambda cur, tot, k=item["key"]: self.item_progress(
-                        k, "下载", cur, tot))
+                        k, "下载", cur, tot),
+                    registry=self._children)
                 if not ok:
                     self.log("[部署] %s 失败：%s" % (hf_path, msg), "err")
                     return

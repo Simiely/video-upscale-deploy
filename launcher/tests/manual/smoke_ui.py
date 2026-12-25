@@ -70,10 +70,10 @@ def main():
     check(hasattr(app, "_deploy_action") and hasattr(app, "_set_deploy_row"),
           "部署卡方法齐全（_deploy_action / _set_deploy_row）")
     check(isinstance(app, v.部署卡.部署卡), "App 实例是 部署卡 mixin 的实例")
-    check(v.部署卡.CONFIG is v.CONFIG, "部署卡.CONFIG 与主程序是同一个字典")
+    check(not hasattr(v.部署卡, "CONFIG"), "部署卡不依赖全局 CONFIG 注入")
 
     # 2) 部署卡真的刷出了清单全部条目
-    rows = v.dw.deploy_inventory(v.CONFIG)
+    rows = app.deploy.inventory()
     total = len(v.部署卡.dl.DEPLOY_ITEMS)
     check(len(rows) == total, "清单 %d 项（实际 %d）" % (total, len(rows)))
     print("        就绪 %d / %d" % (sum(1 for r in rows if r[2] == "就绪"), total))
@@ -121,6 +121,15 @@ def main():
           "设置项已铺开")
     app._settings_win.destroy()
     app._settings_win = None
+
+    app._open_deploy_window()
+    root.update_idletasks()
+    check(app._deploy_win is not None and app._deploy_win.winfo_exists(),
+          "部署清单弹窗能打开")
+    check(len(getattr(app, "_deploy_row_cells", {})) == total,
+          "部署清单行全部渲染（%d 行）" % len(getattr(app, "_deploy_row_cells", {})))
+    app._deploy_win.destroy()
+    app._deploy_win = None
 
     # 5) 体积口径（1 GB = 10⁹）
     check(v.rt.human_size(20970379616) == "20.97 GB", "human_size 口径正确（20.97 GB）")

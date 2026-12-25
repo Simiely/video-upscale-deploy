@@ -24,7 +24,7 @@ sys.path.insert(0, LAUNCHER)
 # UI 层禁止的 IO / 业务依赖（按顶层模块名匹配）
 FORBIDDEN_IO = {"subprocess", "urllib", "http", "socket"}
 FORBIDDEN_BIZ = {
-    "运行时", "部署下载", "部署清单", "部署卡", "ui_kit",
+    "运行时", "部署下载", "部署资源", "部署清单", "部署卡", "ui_kit",
     "视频方案启动器", "controllers", "services",
 }
 
@@ -109,10 +109,9 @@ class TestUILayer(unittest.TestCase):
         import ui_kit
         for name in ("S", "f", "BG", "CARD", "CARD2", "BORDER", "TXT", "TXT2",
                      "BLUE", "PURP", "TEAL", "GREEN", "AMBER", "DARKTX", "MUTED",
-                     "RoundedFrame", "RButton",
+                     "Panel", "RoundedFrame", "RButton",
                      "ProgressBar", "ScrollFrame", "LogView",
                      "SettingsList", "ask_text",
-                     "round_pts", "swatch", "swatch_text",
                      "enable_dpi_awareness", "init_scaling"):
             self.assertTrue(hasattr(ui_kit, name), "ui_kit 缺少兼容导出：%s" % name)
 
@@ -149,6 +148,19 @@ class TestControllerLayer(unittest.TestCase):
                     problems.append("%s:%d import %s" % (
                         os.path.relpath(path, LAUNCHER), line, name))
         self.assertFalse(problems, "controllers/ 不得依赖视图层：\n" + "\n".join(problems))
+
+
+class TestDeployCardBoundary(unittest.TestCase):
+    def test_部署卡不直接依赖部署下载且无全局CONFIG(self):
+        path = os.path.join(LAUNCHER, "部署卡.py")
+        imports = [name for name, _line in _imports(path)]
+        self.assertNotIn("部署下载", [_root(n) for n in imports],
+                         "部署卡不得绕过 DeployController 直接调部署下载")
+        with open(path, encoding="utf-8-sig") as fh:
+            tree = ast.parse(fh.read(), filename=path)
+        assigns = [t.id for node in tree.body if isinstance(node, ast.Assign)
+                   for t in node.targets if isinstance(t, ast.Name)]
+        self.assertNotIn("CONFIG", assigns, "部署卡不得再靠模块级 CONFIG 注入配置")
 
 
 if __name__ == "__main__":

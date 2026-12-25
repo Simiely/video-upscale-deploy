@@ -20,10 +20,9 @@ if sys.platform == "win32":
 
 from ui.theme import (  # noqa: E402
     BG, CARD, CARD2, BORDER, TXT, TXT2,
-    BLUE, PURP, TEAL, DARKTX, S, f,
+    BLUE, DARKTX, S, f,
 )
-from ui.base import swatch_text  # noqa: E402
-from ui.containers import RoundedFrame  # noqa: E402
+from ui.containers import Panel  # noqa: E402
 from ui.controls import RButton, ProgressBar  # noqa: E402
 from ui.data import SettingsList  # noqa: E402
 from ui.dialogs import ask_text  # noqa: E402
@@ -32,7 +31,7 @@ from ui.dialogs import ask_text  # noqa: E402
 def section(parent, title):
     tk.Label(parent, text=title, bg=BG, fg=TXT2, font=f(9, True), anchor="w").pack(
         fill="x", pady=(S(10), S(4)))
-    card = RoundedFrame(parent, outer=BG, pad=(10, 10))
+    card = Panel(parent, outer=BG, pad=(10, 10))
     card.pack(fill="x", pady=(0, S(6)))
     return card.body
 
@@ -56,11 +55,6 @@ def main():
             outer=CARD, font=f(9), pady=6).pack(side="left", padx=(S(8), 0))
     RButton(row, text="禁用", fill=CARD2, fg=TXT, outer=CARD, font=f(9), pady=6,
             state="disabled").pack(side="left", padx=(S(8), 0))
-
-    row = section(page, "色块 · swatch_text")
-    for color, ch in ((BLUE, "F"), (PURP, "S"), (TEAL, "M")):
-        swatch_text(row, 28, color, ch, outer=CARD, radius=S(8)).pack(
-            side="left", padx=(0, S(8)))
 
     row = section(page, "进度条 · ProgressBar")
     pb = ProgressBar(row, outer=CARD)

@@ -32,8 +32,8 @@ from 运行时.配置 import (CONFIG_FIELDS, PS_VARS, STARTUP_PROBES,
 # ---- 环境
 from 运行时.环境 import comfy_env, gpu_by_nvidia_smi, probe_torch
 # ---- 进程
-from 运行时.进程 import (find_comfy_pids, find_main_py_pids, kill_pid, short_cmd,
-                     stop_external)
+from 运行时.进程 import (ProcessRegistry, find_comfy_pids, find_main_py_pids,
+                     kill_pid, short_cmd, stop_external)
 # ---- 工作流
 from 运行时.工作流 import (api_node_count, is_ui_graph,
                        read_workflow, scan_workflows, workflow_display_dir,
@@ -55,8 +55,8 @@ __all__ = [
     # 环境
     "comfy_env", "gpu_by_nvidia_smi", "probe_torch",
     # 进程
-    "find_comfy_pids", "find_main_py_pids", "kill_pid", "short_cmd",
-    "stop_external",
+    "ProcessRegistry", "find_comfy_pids", "find_main_py_pids", "kill_pid",
+    "short_cmd", "stop_external",
     # 工作流
     "api_node_count", "is_ui_graph", "read_workflow", "scan_workflows",
     "workflow_display_dir", "workflow_library_dir", "workflows_dir",

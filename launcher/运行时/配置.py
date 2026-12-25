@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import webbrowser
 
 from 运行时.基础 import NO_WINDOW
@@ -187,11 +188,23 @@ def save_config(path, updates):
         except Exception as e:
             return "读取现有配置失败：%s" % e
     data.update(updates)
+    target_dir = os.path.dirname(os.path.abspath(path)) or "."
+    tmp = ""
     try:
-        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fd, tmp = tempfile.mkstemp(dir=target_dir, prefix=".启动器配置.",
+                                   suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(data, fh, ensure_ascii=False, indent=2)
             fh.write("\n")
+            fh.flush()
+            os.fsync(fh.fileno())       # 先落盘再换名，断电不会留下半截 JSON
+        os.replace(tmp, path)
     except Exception as e:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass      # 临时文件可能已被 replace 或创建失败
         return "写入配置失败：%s" % e
     return None
 
