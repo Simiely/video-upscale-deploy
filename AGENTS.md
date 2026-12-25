@@ -18,7 +18,7 @@
 | `launcher/` | 桌面启动器（界面 + 调度） | Python 3.12+ / tkinter | 改界面、改调度逻辑 |
 | `04-VisualEnhancer/` | 方案四：Merserk Visual Enhancer 下载/安装/启动器（非 ComfyUI） | Python 3.12+ / tkinter + sv-ttk | 改下载链路、界面、打包 |
 
-> ℹ️ **工作流文件名以 ComfyUI 工作流目录为准**（v1.9.0）：启动器只扫 `<ComfyUI>/user/default/workflows`，不再维护 `WORKFLOWS` 内置清单或桥接映射。v1.10.2 起启动时自动同步内置 UI 模板（`auto_sync_workflows` + manifest：只补新增/更新未改过的模板，不覆盖用户改动/同名原件、不复活用户删掉的文件）；部署清单的「工作流目录」只在**目录不存在**时判缺失，不再因新增模板反复变红。
+> ℹ️ **工作流目录布局（v1.10.3）**：实体在 `<deploy_root>/workflow-library/<模型>/`（FlashVSR / SeedVR2 / MiniMax-H3 / Kandinsky / Z-Image）；ComfyUI 的 `<ComfyUI>/user/default/workflows` 是指向库的 Windows 目录联接（junction），启动器递归扫描（`scan_workflows`）。v1.10.2 的启动自动同步（`auto_sync_workflows` + manifest）保留：只补新增/更新未改过的内置模板，不覆盖用户改动/同名原件、不复活用户删掉的文件；部署清单的「工作流目录」只在**目录不存在**时判缺失。不要把备份文件放进 `workflow-library/`（ComfyUI 会递归看到）。
 
 ## 技术栈
 

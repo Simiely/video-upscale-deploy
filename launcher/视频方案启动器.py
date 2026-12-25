@@ -39,7 +39,7 @@ from ui_kit import (
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.10.2"                                 # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.10.3"                                 # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -293,7 +293,7 @@ class App(部署卡.部署卡):
         self.wf_sum = tk.Label(head, text="扫描中…", bg=CARD, fg=TXT2, font=f(8))
         self.wf_sum.pack(side="right")
 
-        self.wf_path = tk.Label(b, text=rt.workflows_dir(CONFIG), bg=CARD, fg=TXT2, font=f(8),
+        self.wf_path = tk.Label(b, text=rt.workflow_display_dir(CONFIG), bg=CARD, fg=TXT2, font=f(8),
                                 anchor="w", justify="left", wraplength=S(380))
         self.wf_path.pack(fill="x", pady=(S(8), S(9)))
 
@@ -306,13 +306,13 @@ class App(部署卡.部署卡):
                 fill="transparent", fg=TXT, border=BORDER, outer=CARD, font=f(9), pady=6,
                 minwidth=64).pack(side="left", padx=(S(8), 0))
 
-        tk.Label(b, text="把 JSON 拖进 ComfyUI 画布即可使用", bg=CARD, fg=TXT2,
+        tk.Label(b, text="按模型分文件夹 · 把 JSON 拖进 ComfyUI 画布即可使用", bg=CARD, fg=TXT2,
                  font=f(8), anchor="w").pack(fill="x", pady=(S(8), 0))
 
     def _refresh_workflows(self, verbose=False):
         """扫描 ComfyUI 工作流目录：显示数量与格式结论。"""
         names, err = self.workflow.scan()
-        self.wf_path.configure(text=rt.workflows_dir(CONFIG))
+        self.wf_path.configure(text=rt.workflow_display_dir(CONFIG))
         if err:
             self.wf_sum.configure(text="目录不存在", fg=AMBER)
             if verbose:
@@ -330,8 +330,8 @@ class App(部署卡.部署卡):
                 self.log("[工作流] %d 份 JSON，全部为可打开的 UI 格式" % total, "ok")
 
     def _open_wf_dir(self):
-        """打开 ComfyUI 工作流目录：从这里把 .json 直接拖进 ComfyUI 画布。"""
-        d = rt.workflows_dir(CONFIG)
+        """打开工作流实体目录（程序自己的 workflow-library）：按模型分文件夹。"""
+        d = rt.workflow_display_dir(CONFIG)
         if not os.path.isdir(d):
             messagebox.showwarning("工作流目录不存在", d)
             return

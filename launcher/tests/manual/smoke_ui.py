@@ -102,7 +102,8 @@ def main():
     app._refresh_workflows()
     root.update_idletasks()
     check("份" in app.wf_sum.cget("text"), "工作流摘要已填充：%s" % app.wf_sum.cget("text"))
-    check(app.wf_path.cget("text").endswith("workflows"), "工作流目录路径正确")
+    check(app.wf_path.cget("text").endswith(("workflows", "workflow-library")),
+          "工作流目录路径正确")
 
     check(app._deploy_sum is not None and app._deploy_sum.cget("text").startswith("就绪"),
           "环境摘要已填充：%s" % (app._deploy_sum.cget("text") if app._deploy_sum else ""))

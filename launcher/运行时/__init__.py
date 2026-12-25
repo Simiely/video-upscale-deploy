@@ -36,7 +36,8 @@ from 运行时.进程 import (find_comfy_pids, find_main_py_pids, kill_pid, shor
                      stop_external)
 # ---- 工作流
 from 运行时.工作流 import (api_node_count, is_ui_graph,
-                       read_workflow, scan_workflows, workflows_dir)
+                       read_workflow, scan_workflows, workflow_display_dir,
+                       workflow_library_dir, workflows_dir)
 
 __all__ = [
     # 基础
@@ -58,5 +59,5 @@ __all__ = [
     "stop_external",
     # 工作流
     "api_node_count", "is_ui_graph", "read_workflow", "scan_workflows",
-    "workflows_dir",
+    "workflow_display_dir", "workflow_library_dir", "workflows_dir",
 ]

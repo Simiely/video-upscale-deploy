@@ -55,7 +55,11 @@ def api_node_count(api):
 
 
 def workflows_dir(cfg):
-    """ComfyUI 存工作流的目录：配置可覆盖，默认从 comfy_dir 派生。"""
+    """ComfyUI 读工作流的目录：配置可覆盖，默认从 comfy_dir 派生。
+
+    v1.10.3 起该目录在 Windows 上通常是指向部署包 ``workflow-library/`` 的目录联接
+    （实体按模型分文件夹放在程序自己的目录里，ComfyUI 照常读写）。
+    """
     over = str((cfg or {}).get("comfy_workflows_dir", "") or "").strip()
     if over:
         return over
@@ -63,15 +67,48 @@ def workflows_dir(cfg):
                         "user", "default", "workflows")
 
 
+def workflow_library_dir(cfg):
+    """程序自己的内置工作流库：``<deploy_root>/workflow-library``。"""
+    dep = str((cfg or {}).get("deploy_root", "") or "").strip()
+    return os.path.join(dep, "workflow-library") if dep else ""
+
+
+def workflow_display_dir(cfg):
+    """给人看 / 在资源管理器里打开的路径：若 ComfyUI 目录是指向库的联接，显示库路径。"""
+    d = workflows_dir(cfg)
+    lib = workflow_library_dir(cfg)
+    if d and lib and os.path.isdir(d) and os.path.isdir(lib):
+        try:
+            if os.path.samefile(d, lib):
+                return lib
+        except OSError:
+            pass
+        try:
+            if os.path.normcase(os.path.realpath(d)) == os.path.normcase(os.path.realpath(lib)):
+                return lib
+        except OSError:
+            pass
+    return d
+
+
 def scan_workflows(cfg):
-    """扫工作流目录。返回 (文件名列表有序, 错误串)；目录不在不算错，返回空表。"""
+    """递归扫工作流目录（支持按模型分文件夹）。返回 (相对路径列表有序, 错误串)。
+
+    相对路径统一用 ``/``（如 ``FlashVSR/xxx.json``），跳过 ``_`` 开头的备份目录。
+    目录不在不算错，返回空表。
+    """
     d = workflows_dir(cfg)
     if not os.path.isdir(d):
         return [], "工作流目录不存在：%s" % d
+    names = []
     try:
-        names = sorted(f for f in os.listdir(d)
-                       if f.lower().endswith(".json")
-                       and os.path.isfile(os.path.join(d, f)))
+        for root, dirs, files in os.walk(d):
+            dirs[:] = sorted(x for x in dirs if not x.startswith(("_", ".")))
+            for f in files:
+                if not f.lower().endswith(".json") or f.startswith("."):
+                    continue
+                rel = os.path.relpath(os.path.join(root, f), d).replace(os.sep, "/")
+                names.append(rel)
     except Exception as e:
         return [], "工作流目录读不了：%r" % e
-    return names, ""
+    return sorted(names), ""

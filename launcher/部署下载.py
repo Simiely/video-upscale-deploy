@@ -24,7 +24,7 @@ import time
 import zipfile
 
 import 部署清单 as dl
-from 运行时 import NO_WINDOW, human_size, workflows_dir
+from 运行时 import NO_WINDOW, human_size, workflow_library_dir, workflows_dir
 
 
 # ================================================================ 缺失部署清单
@@ -63,9 +63,12 @@ def deploy_inventory(cfg):
             have = _ui_workflow_names(dst)
             bundled = workflow_files(cfg)
             pending = [fn for fn in bundled if fn not in have]
+            folders = sorted({fn.split("/", 1)[0] for fn in have if "/" in fn})
             note = "目录正常 · %d 份 UI 图" % len(have)
+            if folders:
+                note += "（%d 个模型文件夹）" % len(folders)
             if pending:
-                note += "（%d 份内置模板待同步，启动时自动补齐）" % len(pending)
+                note += "；%d 份内置模板待同步，启动时自动补齐" % len(pending)
             rows.append((it["key"], it["name"], "就绪", note,
                          None, path_size(dst), it["script"]))
             continue
@@ -166,6 +169,77 @@ def path_size(p):
 # · SeedVR2-画布原件 —— UI 格式原件，只给「加载到画布」参照
 SKIP_WORKFLOW_DIRS = ("_弃用-工作流", "SeedVR2-画布原件")
 
+# 模型文件夹（v1.10.3）：实体放 <deploy_root>/workflow-library/<模型>/，
+# ComfyUI 的 user/default/workflows 通过 Windows 目录联接指过去。
+MODEL_FOLDERS = ("FlashVSR", "SeedVR2", "MiniMax-H3", "Kandinsky", "Z-Image")
+# 仓库 workflows/ 子目录名 → 库里模型文件夹名（其余同名沿用）
+MODEL_FOLDER_ALIASES = {"MiniMax": "MiniMax-H3", "ZImage": "Z-Image"}
+
+
+def _model_folder_for_name(fn):
+    """按文件名前缀判断模型文件夹（兼容仓库根目录散放的测试/旧文件）。"""
+    low = fn.lower()
+    if low.startswith("flashvsr"):
+        return "FlashVSR"
+    if low.startswith("seedvr2"):
+        return "SeedVR2"
+    if low.startswith("minimax"):
+        return "MiniMax-H3"
+    if low.startswith("kandinsky"):
+        return "Kandinsky"
+    if low.startswith("z-image") or low.startswith("zimage"):
+        return "Z-Image"
+    return "未分类"
+
+
+def _dest_rel_for_source(src_root, path):
+    """仓库里的工作流文件 → 目标库内的相对路径（POSIX 斜杠）。"""
+    rel = os.path.relpath(path, src_root).replace(os.sep, "/")
+    parts = rel.split("/")
+    if len(parts) > 1:
+        folder = MODEL_FOLDER_ALIASES.get(parts[0], parts[0])
+        return "/".join([folder] + parts[1:])
+    return "%s/%s" % (_model_folder_for_name(parts[0]), parts[0])
+
+
+def _is_link(path):
+    try:
+        return os.path.isjunction(path)
+    except AttributeError:
+        return os.path.islink(path)
+
+
+def ensure_workflow_dir(cfg):
+    """确保 ComfyUI 工作流目录存在（v1.10.3）。
+
+    不存在时：在部署包建 ``workflow-library/``（含标准模型文件夹），并创建
+    Windows 目录联接 ``<comfy_dir>/user/default/workflows → workflow-library``。
+    mklink /J 失败则退回普通目录，不让启动失败。已存在（含联接）则原样返回。
+    """
+    dst = workflows_dir(cfg)
+    if not dst:
+        return ""
+    if os.path.isdir(dst):
+        return dst
+    lib = workflow_library_dir(cfg)
+    if lib:
+        try:
+            for folder in MODEL_FOLDERS:
+                os.makedirs(os.path.join(lib, folder), exist_ok=True)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            res = subprocess.run(
+                ["cmd", "/c", "mklink", "/J", dst, lib],
+                capture_output=True, creationflags=NO_WINDOW)
+            if res.returncode == 0 and os.path.isdir(dst):
+                return dst
+        except OSError:
+            pass
+    try:
+        os.makedirs(dst, exist_ok=True)
+    except OSError:
+        pass
+    return dst
+
 
 def _is_ui_workflow(path):
     """画布能直接打开的工作流 = UI 格式（带 nodes 数组）；API 图不铺。"""
@@ -178,7 +252,10 @@ def _is_ui_workflow(path):
 
 
 def _bundled_workflow_items(cfg):
-    """仓库 `workflows/` 下所有 UI 格式 json：{扁平文件名: 源路径}。"""
+    """仓库 `workflows/` 下所有 UI 格式 json：{库内相对路径: 源路径}。
+
+    v1.10.3：保留模型文件夹（仓库子目录映射到 MODEL_FOLDERS，根目录散文件按前缀归属）。
+    """
     src = os.path.join(str((cfg or {}).get("deploy_root", "") or ""), "workflows")
     out = {}
     if not os.path.isdir(src):
@@ -189,27 +266,33 @@ def _bundled_workflow_items(cfg):
             if fn.lower().endswith(".json"):
                 path = os.path.join(dirpath, fn)
                 if _is_ui_workflow(path):
-                    out.setdefault(fn, path)
+                    out.setdefault(_dest_rel_for_source(src, path), path)
     return out
 
 
 def workflow_files(cfg):
-    """部署仓库 `workflows/` 下所有 **UI 格式** json 的文件名（扁平）。
+    """部署仓库 `workflows/` 下所有 **UI 格式** json 在库内的相对路径（按模型分文件夹）。
 
-    为什么扁平：启动器扫工作流目录只看顶层（`scan_workflows` 用 `os.listdir`），
-    而仓库里是按 FlashVSR / SeedVR2 / MiniMax 分子目录存的 —— 铺的时候必须压平。
     API 图（[API] 前缀或纯 class_type 结构）画布打不开，v1.8.0 起不再铺。
     """
     return sorted(_bundled_workflow_items(cfg))
 
 
 def _ui_workflow_names(d):
+    """递归列目录下 UI 格式 json（相对路径，POSIX 斜杠），跳过备份/隐藏目录。"""
+    out = []
     try:
-        return sorted(fn for fn in os.listdir(d)
-                      if fn.lower().endswith(".json")
-                      and _is_ui_workflow(os.path.join(d, fn)))
+        for root, dirs, files in os.walk(d):
+            dirs[:] = sorted(x for x in dirs if not x.startswith(("_", ".")))
+            for fn in files:
+                if not fn.lower().endswith(".json") or fn.startswith("."):
+                    continue
+                p = os.path.join(root, fn)
+                if _is_ui_workflow(p):
+                    out.append(os.path.relpath(p, d).replace(os.sep, "/"))
     except OSError:
         return []
+    return sorted(out)
 
 
 def _file_sha256(path):
@@ -276,27 +359,30 @@ def _sync_workflows(cfg, respect_deletions):
     dst = workflows_dir(cfg)
     if not dst:
         return 0, 0, 0, "comfy_dir 没配置，无法定位工作流目录"
-    os.makedirs(dst, exist_ok=True)
+    dst = ensure_workflow_dir(cfg)
+    if not dst:
+        return 0, 0, 0, "无法创建工作流目录"
     mpath = _manifest_path(cfg)
     manifest = _load_manifest(mpath)
     copied = updated = skipped = 0
-    for fn, path in sorted(_bundled_workflow_items(cfg).items()):
-        target = os.path.join(dst, fn)
+    for rel, path in sorted(_bundled_workflow_items(cfg).items()):
+        target = os.path.join(dst, *rel.split("/"))
         try:
             new_hash = _file_sha256(path)
         except OSError as exc:
-            return copied, updated, skipped, "读取失败：%s（%s）" % (fn, exc)
-        old_hash = manifest.get(fn)
+            return copied, updated, skipped, "读取失败：%s（%s）" % (rel, exc)
+        old_hash = manifest.get(rel)
         if not os.path.exists(target):
             if old_hash and respect_deletions:
                 skipped += 1          # 用户删掉了之前铺的 → 尊重，不复活
                 continue
             try:
+                os.makedirs(os.path.dirname(target), exist_ok=True)
                 shutil.copy2(path, target)
                 copied += 1
-                manifest[fn] = new_hash
+                manifest[rel] = new_hash
             except OSError as exc:
-                return copied, updated, skipped, "复制失败：%s（%s）" % (fn, exc)
+                return copied, updated, skipped, "复制失败：%s（%s）" % (rel, exc)
             continue
         if old_hash and os.path.isfile(target):
             try:
@@ -307,9 +393,9 @@ def _sync_workflows(cfg, respect_deletions):
                 try:
                     shutil.copy2(path, target)
                     updated += 1
-                    manifest[fn] = new_hash
+                    manifest[rel] = new_hash
                 except OSError as exc:
-                    return copied, updated, skipped, "更新失败：%s（%s）" % (fn, exc)
+                    return copied, updated, skipped, "更新失败：%s（%s）" % (rel, exc)
                 continue
         skipped += 1                  # 用户原件 / 用户改过的版本：一律保留
     _save_manifest(mpath, manifest)

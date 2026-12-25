@@ -74,7 +74,7 @@ DEPLOY_ITEMS = (
     # 这样上游加了新工作流，清单自动跟上，不用改代码。
     dict(key="workflows", group="common", name="工作流目录", root="comfy_dir",
          check=(), expect=None, restore="workflows", script="",
-         desc="内置 UI 工作流模板（启动自动补齐；仅目录不存在才判缺失，删掉的内置件可点恢复）"),
+         desc="内置 UI 工作流模板（实体在 workflow-library/<模型>/，ComfyUI 经目录联接读取；启动自动补齐，仅目录不存在才判缺失）"),
 
     # ---------- 方案二：FlashVSR ----------
     dict(key="node_flashvsr", group="flashvsr", name="FlashVSR 节点", root="comfy_dir",

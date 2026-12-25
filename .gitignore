@@ -28,5 +28,9 @@ output/
 workflows/_弃用-工作流/
 # 验证脚本与实测日志（AGENTS 验证纪律；不入仓库）
 _audit/
+# 运行时工作流实体库与旧版备份（按模型分文件夹，本机用户数据，不入库）
+workflow-library/
+_workflow-backups-*/
+
 # 本机工作记录（WorkBuddy 会话记忆，不入库）
 .workbuddy/

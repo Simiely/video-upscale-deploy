@@ -207,7 +207,8 @@ class TestRestoreWorkflows(unittest.TestCase):
     def test_只铺UI图(self):
         copied, _skipped, _msg = dw.restore_workflows(self.cfg)
         self.assertEqual(copied, 1)
-        self.assertTrue(os.path.exists(os.path.join(self.wfdir, self.ui_fn)))
+        self.assertTrue(os.path.exists(
+            os.path.join(self.wfdir, "FlashVSR", self.ui_fn)))
 
     def test_画布原件一字节不动(self):
         dw.restore_workflows(self.cfg)
@@ -240,10 +241,44 @@ class TestRestoreWorkflows(unittest.TestCase):
                   encoding="utf-8") as fh:
             json.dump({"nodes": []}, fh)
         self.assertNotIn("seedvr2_upscale_1080p.json", dw.workflow_files(self.cfg))
-        self.assertEqual(dw.workflow_files(self.cfg), [self.ui_fn])
+        self.assertEqual(dw.workflow_files(self.cfg),
+                         ["FlashVSR/" + self.ui_fn])
         dw.restore_workflows(self.cfg)
         rows = {r[0]: r for r in dw.deploy_inventory(self.cfg)}
         self.assertEqual(rows["workflows"][2], "就绪")
+
+    def test_仓库子目录映射到模型文件夹(self):
+        sub = os.path.join(self.dep, "workflows", "MiniMax")
+        os.makedirs(sub)
+        with open(os.path.join(sub, "t2v.json"), "w", encoding="utf-8") as fh:
+            json.dump({"nodes": []}, fh)
+        sub2 = os.path.join(self.dep, "workflows", "ZImage")
+        os.makedirs(sub2)
+        with open(os.path.join(sub2, "z.json"), "w", encoding="utf-8") as fh:
+            json.dump({"nodes": []}, fh)
+        self.assertIn("MiniMax-H3/t2v.json", dw.workflow_files(self.cfg))
+        self.assertIn("Z-Image/z.json", dw.workflow_files(self.cfg))
+        dw.restore_workflows(self.cfg)
+        self.assertTrue(os.path.exists(os.path.join(self.wfdir, "MiniMax-H3", "t2v.json")))
+        self.assertTrue(os.path.exists(os.path.join(self.wfdir, "Z-Image", "z.json")))
+
+
+class TestWorkflowLibraryDir(unittest.TestCase):
+    """v1.10.3：工作流实体放部署包 workflow-library/，ComfyUI 经目录联接读取。"""
+
+    @unittest.skipUnless(os.name == "nt", "目录联接仅 Windows")
+    def test_目录不存在时自动建库并联接(self):
+        base = tempfile.mkdtemp()
+        dep = os.path.join(base, "dep")
+        comfy = os.path.join(base, "comfy")
+        cfg = {"deploy_root": dep, "comfy_dir": comfy}
+        dst = dw.ensure_workflow_dir(cfg)
+        lib = os.path.join(dep, "workflow-library")
+        self.assertEqual(dst, os.path.join(comfy, "user", "default", "workflows"))
+        self.assertTrue(os.path.isdir(dst))
+        self.assertTrue(os.path.isdir(lib))
+        self.assertTrue(os.path.samefile(dst, lib))
+        self.assertTrue(os.path.isdir(os.path.join(lib, "Kandinsky")))
 
 
 class TestAutoSyncWorkflows(unittest.TestCase):
@@ -259,7 +294,7 @@ class TestAutoSyncWorkflows(unittest.TestCase):
         self.fn = "Kandinsky-ImageSR-2.0-Flash-4倍放大.json"
         self.src = os.path.join(self.dep, "workflows", self.fn)
         self._write(self.src, {"nodes": [{"id": 1}]})
-        self.dst = os.path.join(self.wfdir, self.fn)
+        self.dst = os.path.join(self.wfdir, "Kandinsky", self.fn)
         self.cfg = {"deploy_root": self.dep, "comfy_dir": self.comfy}
 
     @staticmethod
@@ -272,7 +307,7 @@ class TestAutoSyncWorkflows(unittest.TestCase):
             return json.load(fh)
 
     def test_启动同步只补新增且幂等(self):
-        self.assertEqual(dw.auto_sync_workflows(self.cfg), (1, 0, "工作流目录：%s" % self.wfdir))
+        self.assertEqual(dw.auto_sync_workflows(self.cfg)[:2], (1, 0))
         self.assertEqual(self._read(self.dst), {"nodes": [{"id": 1}]})
         self.assertEqual(dw.auto_sync_workflows(self.cfg)[:2], (0, 0))
 
@@ -302,6 +337,7 @@ class TestAutoSyncWorkflows(unittest.TestCase):
         self.assertEqual(dw.auto_sync_workflows(self.cfg)[:2], (0, 0))
 
     def test_用户同名原件不被自动同步覆盖(self):
+        os.makedirs(os.path.dirname(self.dst), exist_ok=True)
         self._write(self.dst, {"nodes": [{"id": 7}]})           # 用户自己的文件
         self._write(self.src, {"nodes": [{"id": 1}]})           # 仓库同名新模板
         self.assertEqual(dw.auto_sync_workflows(self.cfg)[:2], (0, 0))

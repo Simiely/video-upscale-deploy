@@ -2,6 +2,26 @@
 
 本文件记录本项目的版本变更。格式：版本号 + 日期 + 变更分类。
 
+## v1.10.3 · 2026-12-25
+
+**工作流目录搬到程序自己的 `workflow-library/`，并按模型分文件夹。**
+
+### 布局
+- 实体目录：`<deploy_root>/workflow-library/<模型>/`（`FlashVSR` / `SeedVR2` / `MiniMax-H3` / `Kandinsky` / `Z-Image`）
+- ComfyUI 侧 `user/default/workflows` 是指向该库的 Windows 目录联接（junction）；ComfyUI 照常读写，启动器卡片与「打开工作流文件夹」直接指向库实体路径
+- 本机已迁移：15 份工作流按模型归位；12 份历史 `.bak-en` 移到 `_workflow-backups-20261026/`（ComfyUI 不再看到非工作流文件）
+
+### 代码
+- `运行时/工作流.py`：新增 `workflow_library_dir` / `workflow_display_dir`；`scan_workflows` 改为递归扫描，相对路径用 `/`，跳过 `_` / `.` 开头目录
+- `部署下载.py`：新增 `MODEL_FOLDERS` / `MODEL_FOLDER_ALIASES`、`ensure_workflow_dir`（目录不存在时自动建库 + `mklink /J`，失败退回普通目录）；内置 UI 模板同步保留模型子目录，manifest 记录库内相对路径；清单说明带「N 个模型文件夹」
+- `视频方案启动器.py`：工作流卡显示实体库路径并打开库目录
+
+### 验证
+- 129 个 unittest 全过（新增递归扫描、子目录映射、自动建库+联接用例；原同步用例改为模型子目录布局）
+- UI 冒烟通过：工作流摘要 15 份全部可打开、路径显示 `workflow-library`、环境摘要 17 / 22
+- 真实启动 ComfyUI 0.50.0 查询 `/userdata?dir=workflows&recurse=true&full_info=true`：HTTP 200，返回 15 份，路径形如 `FlashVSR/...`、`Kandinsky/...`
+- `verify_deploy.py`：工作流目录「就绪 · 15 份 UI 图（5 个模型文件夹）」
+
 ## v1.10.2 · 2026-12-25
 
 **根因修复「工作流目录总是失效」：把内置模板同步与部署就绪判定解耦。**

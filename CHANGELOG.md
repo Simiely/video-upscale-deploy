@@ -4,6 +4,13 @@
 
 ---
 
+## 仓库 · 2026-12-25 · 启动器 v1.10.3：工作流库按模型分文件夹 + ComfyUI 目录联接
+
+- **布局**：工作流实体迁到 `C:\AI\video-upscale-deploy\workflow-library\<模型>\`，分 `FlashVSR` / `SeedVR2` / `MiniMax-H3` / `Kandinsky` / `Z-Image` 五个文件夹；`C:\AI\ComfyUI\user\default\workflows` 改为指向该库的 Windows 目录联接（junction），ComfyUI 照常读写
+- **代码**：`运行时` 新增 `workflow_library_dir` / `workflow_display_dir`，`scan_workflows` 递归扫描；`部署下载` 新增 `ensure_workflow_dir`（缺目录时自动建库 + `mklink /J`）、内置同步保留模型子目录；工作流卡显示并打开库实体路径
+- **本机迁移**：15 份 UI 工作流全部归位；12 份历史 `.bak-en` 移到 `_workflow-backups-20261026/`；`workflow-library/` 与备份目录加入 `.gitignore`
+- **验证**：129 个 unittest、UI 冒烟通过；真实启动 ComfyUI 0.50.0 查询 `/userdata?dir=workflows&recurse=true&full_info=true` 返回 15 份（`FlashVSR/…` 等）；`verify_deploy.py` 工作流目录就绪（15 份 UI 图 / 5 个模型文件夹）；exe 重打包为 v1.10.3
+
 ## 仓库 · 2026-12-25 · 启动器 v1.10.2：根因修复「工作流目录总是失效」
 
 - **根因**：部署清单把 ComfyUI 用户工作流目录当成部署产物，逐一比对仓库内置 UI 工作流；仓库每加工作流（如 Kandinsky / Z-Image）或用户重命名/删除，清单就变红「缺失」，只能手动恢复一次，所以反复出现

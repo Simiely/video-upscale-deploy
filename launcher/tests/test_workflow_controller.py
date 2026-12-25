@@ -52,6 +52,23 @@ class TestWorkflowController(unittest.TestCase):
         ctl.scan()
         self.assertEqual(ctl.bad_names(), [])
 
+    def test_递归扫描模型子文件夹并跳过备份目录(self):
+        ctl, d = make({})
+        for sub, name in ((("FlashVSR",), "a.json"),
+                          (("Kandinsky",), "b.json"),
+                          (("_backup",), "old.json")):
+            folder = os.path.join(d, *sub)
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
+                if name == "b.json":
+                    json.dump({"1": {"class_type": "X"}}, fh)   # API：异常
+                else:
+                    json.dump({"nodes": []}, fh)
+        names, err = ctl.scan()
+        self.assertEqual(err, "")
+        self.assertEqual(names, ["FlashVSR/a.json", "Kandinsky/b.json"])
+        self.assertEqual(ctl.bad_names(), ["Kandinsky/b.json"])
+
 
 if __name__ == "__main__":
     unittest.main()
