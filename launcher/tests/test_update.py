@@ -283,6 +283,27 @@ class TestApplyScript(unittest.TestCase):
                          getattr(up.subprocess, "CREATE_NO_WINDOW", 0))
         self.assertNotIn("DETACHED_PROCESS", str(cmd))
 
+    def test_apply_strips_pyinstaller_env_for_new_exe(self):
+        """frozen 启动器拉起替换脚本前必须剥离 _PYI*，否则新 exe 启动即退。"""
+        d = tempfile.mkdtemp()
+        staging = os.path.join(d, "update", "staging")
+        os.makedirs(staging)
+        fake = {"_PYI_ARCHIVE_FILE": "C:\\App\\old.exe",
+                "_PYI_APPLICATION_HOME_DIR": "C:\\Temp\\_MEI123",
+                "_PYI_PARENT_PROCESS_LEVEL": "1",
+                "_MEIPASS2": "C:\\Temp\\_MEI123",
+                "PATH": os.environ.get("PATH", ""),
+                "KEEP_ME": "1"}
+        with mock.patch.dict(up.os.environ, fake, clear=True):
+            with mock.patch.object(up.subprocess, "Popen") as popen:
+                up.apply(d, staging, 999, "1.13.0")
+        env = popen.call_args[1]["env"]
+        for key in ("_PYI_ARCHIVE_FILE", "_PYI_APPLICATION_HOME_DIR",
+                    "_PYI_PARENT_PROCESS_LEVEL", "_MEIPASS2"):
+            self.assertNotIn(key, env)
+        self.assertEqual(env.get("KEEP_ME"), "1")
+        self.assertEqual(env.get("PATH"), fake["PATH"])
+
     def test_running_from_install_false_in_source(self):
         self.assertFalse(up.running_from_install())
 

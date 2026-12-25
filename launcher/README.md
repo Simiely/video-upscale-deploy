@@ -87,7 +87,7 @@
 | `部署资源.py` | **v1.12.0 拆出**：部署清单探测（22 项）、工作流库与自动同步、部署根解析；`部署下载.py` 保留兼容门面 re-export |
 | `部署下载.py` | **v1.5.0 切出**：下载与安装 —— 分段下载（ModelScope 优先 + 8 段并行 + sha256）、GitHub 镜像回退、ffmpeg 内置安装、磁盘预检；**代理按源分治**（ModelScope 直连，hf-mirror / GitHub 走代理） |
 | `部署卡.py` | **v1.5.0 切出**：App 的「环境」卡 mixin（摘要 / 明细弹窗 / 一键装 / 恢复 / 项内进度），由 `DeployController` 驱动 |
-| `在线更新.py` | **v1.13.0 新增**：app-releases schema 2 清单解析、版本/`min_version`/`rollout`/`revoked` 校验、下载校验、安全解压、替换脚本与清单生成（纯逻辑，不依赖 tkinter） |
+| `在线更新.py` | **v1.13.0 新增 / v1.13.1 修复**：app-releases schema 2 清单解析、版本/`min_version`/`rollout`/`revoked` 校验、下载校验、安全解压、替换脚本与清单生成（纯逻辑，不依赖 tkinter）；v1.13.1 起 `apply()` 剥离 `_PYI*`/`_MEIPASS*` 环境，防止新 exe 误用旧解包目录 |
 | `更新卡.py` | **v1.13.0 新增**：App 的在线更新 mixin（顶栏入口、确认/进度弹窗、退出并替换重启），由 `UpdateController` 驱动 |
 | `assets/` | **v1.7.0 新增**：应用图标（`launcher-icon.svg` / `launcher.png` / `launcher.ico`，16–256 七档） |
 | `verify_deploy.py` | 部署清单自检：逻辑断言（假环境）+ `--real` 真机盘点 + `--remote` 远端对账，**不参与打包** |

@@ -36,7 +36,9 @@ DOWNLOAD_MIRRORS = (
     "https://ghfast.top/",
     "https://gh-proxy.com/",
 )
-MIN_AUTO_UPDATE_VERSION = "1.13.0"
+# v1.13.0 的 apply() 会把 PyInstaller 内部环境变量传给新 exe，导致替换后启动即退并回滚；
+# 因此自动更新只对 v1.13.1 及以上开放，v1.13.0 需手动下载一次修复版。
+MIN_AUTO_UPDATE_VERSION = "1.13.1"
 
 TIMEOUT = 15
 MAX_MANIFEST_BYTES = 256 * 1024
@@ -607,6 +609,21 @@ def build_apply_script(app_dir, staging, pid, version, exe_name=EXE_NAME):
     return text.replace("__OLD_PID__", str(int(pid)))
 
 
+def _apply_child_env(base=None):
+    """剥离 PyInstaller 单文件内部环境变量后再拉起替换脚本。
+
+    旧启动器本身是 frozen 子进程，环境里带着 `_PYI_ARCHIVE_FILE` /
+    `_PYI_APPLICATION_HOME_DIR` 等内部变量；若原样传给 apply.ps1，脚本再
+    Start-Process 的新 exe 会误以为自己是旧包的解包子进程，启动后直接
+    报错退出（端到端演练实测：新版本 1.5s 内以 ExitCode=-1 退出并回滚）。
+    """
+    env = dict(os.environ if base is None else base)
+    for key in list(env):
+        if key.startswith("_PYI") or key in ("_MEIPASS", "_MEIPASS2"):
+            env.pop(key, None)
+    return env
+
+
 def apply(app_dir, staging, pid, version, exe_name=EXE_NAME):
     """写替换脚本并拉起；调用方随后应退出本进程。返回脚本路径。"""
     script = os.path.join(app_dir, "update", "apply.ps1")
@@ -618,7 +635,7 @@ def apply(app_dir, staging, pid, version, exe_name=EXE_NAME):
     subprocess.Popen(
         ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
          "-WindowStyle", "Hidden", "-File", script],
-        cwd=app_dir, creationflags=flags, close_fds=True)
+        cwd=app_dir, env=_apply_child_env(), creationflags=flags, close_fds=True)
     return script
 
 
