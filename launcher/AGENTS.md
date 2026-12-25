@@ -84,7 +84,7 @@
 - 视觉改动必须**对齐设计稿**：蓝本见分支 `ui-redesign` 的 `redesign/video_launcher_sidebar.html`；改完跑截图验证（`radon`/像素亮度），别只靠"看着像"。
 - 路径不写死：新增路径一律先进 `CONFIG` 字典，并允许 `启动器配置.json` 覆盖。
 - 打包产物（`build/`、`dist/`）不入库，发行走 Releases。
-- **发版只走仓库脚本**：`APP_VER` 是启动器版本，不等于根仓库发版版本；两条线独立递增、不要求同号。发版用 `python 发版.py --version vX.Y.Z --launcher vA.B.C`（先 push `main`），不要手工建 tag / Release；定号、门禁与当前基线见 [../docs/发版与版本.md](../docs/发版与版本.md)。`main` 是唯一活跃主线，旧分支已全部合入、仅作历史。
+- **发版只走仓库脚本**：`APP_VER` 是启动器版本，不等于根仓库发版版本；两条线独立递增、不要求同号。发版用 `python 发版.py --version vX.Y.Z --launcher vA.B.C`（先 push `main`），不要手工建 tag / Release；定号、门禁与当前基线见 [../docs/发版与版本.md](../docs/发版与版本.md)。`main` 是唯一活跃主线，旧分支已全部合入并清理，仓库只保留 `main` 一条分支。
 
 ## 常用命令
 

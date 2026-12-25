@@ -81,7 +81,7 @@
 - 参数合法性检查放在脚本**最前面**，非法值提前 `throw`，不跑到一半才失败
 - 改 `-Profile` 档位名要同步四处：`03-SeedVR2\安装SeedVR2.ps1`、`03-SeedVR2\批量放大.ps1`、`检查环境.ps1`、`docs/使用指南.md`
 - 体积统一按 1 GB = 10⁹ 字节（HuggingFace 口径），并注明与 Windows 显示值（GiB）的差异
-- **唯一活跃主线是 `main`**：旧 `feat/*` / `fix/*` / `docs/*` / `chore/*` 分支已全部合入，只作历史留档，不再作为开发或发版来源
+- **唯一活跃主线是 `main`**：旧 `feat/*` / `fix/*` / `docs/*` / `chore/*` 分支已全部合入并清理，仓库只保留 `main` 一条分支，不再作为开发或发版来源
 - **两条版本线不要混**：根仓库发版版本（根 `CHANGELOG.md` 的 `## vX.Y.Z` / Git tag / Release / 整包 zip）与启动器版本（`APP_VER` / `launcher/CHANGELOG.md` / exe 资产名）独立递增，不要求同号；发版只用 `launcher/发版.py --version vX.Y.Z --launcher vA.B.C`，定号与门禁见 [docs/发版与版本.md](docs/发版与版本.md)
 
 ## 常用命令
