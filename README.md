@@ -129,7 +129,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 | `docs/SeedVR2-AGENTS-历史快照.md` · `docs/MiniMax-H3-AGENTS-历史快照.md` | 追溯 | 两个已归档子仓的 AGENTS 原样快照（当时精确版本 / 约定 / 基线） |
 | [AGENTS.md](AGENTS.md) | AI / 未来的你 | 技术栈精确版本、关键坑、约定、常用命令 |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 开发者 | 项目概览、架构索引、关键问题索引（一坑一篇） |
-| [CHANGELOG.md](CHANGELOG.md) | 所有人 | 版本变更记录 |
+| [CHANGELOG.md](CHANGELOG.md) · [docs/发版与版本.md](docs/发版与版本.md) | 所有人 / 维护者 | 版本变更记录；两条版本线、发版定号与唯一入口 |
 
 ---
 

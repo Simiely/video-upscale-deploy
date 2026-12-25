@@ -89,7 +89,7 @@
 | `assets/` | **v1.7.0 新增**：应用图标（`launcher-icon.svg` / `launcher.png` / `launcher.ico`，16–256 七档） |
 | `verify_deploy.py` | 部署清单自检：逻辑断言（假环境）+ `--real` 真机盘点 + `--remote` 远端对账，**不参与打包** |
 | `tests/` | **v1.6.0 起**：纯函数 / 控制器 / 分层用例（unittest，不依赖 tkinter）；`tests/manual/` 是真开窗口的冒烟与控件画廊 |
-| `发版.py` | **v1.6.0**：打包 + 整包 zip + 建 tag + 建 Release + 传资产（`--dry-run` 可干跑） |
+| `发版.py` | **v1.6.0**：一条命令发版（`--version` 仓库版本、`--launcher` 启动器 `APP_VER`）→ 用例/打包 + 整包 zip + tag + Release + 资产；`--dry-run` 可干跑（约定见 [docs/发版与版本.md](../docs/发版与版本.md)） |
 
 > v1.7.0 的结构：`运行时.py` → `运行时/` 包、`ui_kit.py` → `ui/` 包（`ui_kit.py` 留兼容门面）、`服务面板.py` → `controllers/service.py`。三个包都不反向 import 业务装配代码。版本号仍在主文件的 `APP_VER`。
 
