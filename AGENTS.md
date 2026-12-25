@@ -18,7 +18,7 @@
 | `launcher/` | 桌面启动器（界面 + 调度） | Python 3.12+ / tkinter | 改界面、改调度逻辑 |
 | `04-VisualEnhancer/` | 方案四：Merserk Visual Enhancer 下载/安装/启动器（非 ComfyUI） | Python 3.12+ / tkinter + sv-ttk | 改下载链路、界面、打包 |
 
-> ℹ️ **工作流文件名以 ComfyUI 工作流目录为准**（v1.9.0）：启动器只扫 `<ComfyUI>/user/default/workflows`，不再维护 `WORKFLOWS` 内置清单或桥接映射。部署「恢复」从 `workflows/` 铺 **UI 格式**图；改名时同步 `workflows/` 源文件与 ComfyUI 目录里的副本即可。
+> ℹ️ **工作流文件名以 ComfyUI 工作流目录为准**（v1.9.0）：启动器只扫 `<ComfyUI>/user/default/workflows`，不再维护 `WORKFLOWS` 内置清单或桥接映射。v1.10.2 起启动时自动同步内置 UI 模板（`auto_sync_workflows` + manifest：只补新增/更新未改过的模板，不覆盖用户改动/同名原件、不复活用户删掉的文件）；部署清单的「工作流目录」只在**目录不存在**时判缺失，不再因新增模板反复变红。
 
 ## 技术栈
 

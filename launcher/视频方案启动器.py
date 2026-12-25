@@ -39,7 +39,7 @@ from ui_kit import (
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.10.1"                                 # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.10.2"                                 # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -185,9 +185,29 @@ class App(部署卡.部署卡):
             self.log("[日志] 落盘失败，已降级为不落盘：%s" % self.logfile.degraded, "warn")
 
     def _bootstrap(self):
-        self._refresh_workflows()
+        self._autosync_bundled_workflows()
         self._drain_log()
         self._probe_loop()
+
+    def _autosync_bundled_workflows(self):
+        """启动时静默同步内置 UI 工作流（v1.10.2 根因修复）。
+
+        只补新增模板 / 更新未被用户改过的内置模板；不覆盖用户文件、不复活用户删除项。
+        同步完刷新工作流卡；出错只记一行警告，不阻塞启动。
+        """
+        try:
+            added, updated, msg = dw.auto_sync_workflows(CONFIG)
+            if added or updated:
+                parts = []
+                if added:
+                    parts.append("新增 %d 份" % added)
+                if updated:
+                    parts.append("更新 %d 份" % updated)
+                self.log("[工作流] 内置模板已自动同步：%s（%s）"
+                         % ("，".join(parts), msg), "ok")
+        except Exception as exc:
+            self.log("[工作流] 内置模板自动同步失败（不影响使用）：%s" % exc, "warn")
+        self._refresh_workflows()
 
     # ================================================================ UI 搭建
     def _build_ui(self):

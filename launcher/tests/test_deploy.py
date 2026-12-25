@@ -219,20 +219,19 @@ class TestRestoreWorkflows(unittest.TestCase):
         copied, skipped, _msg = dw.restore_workflows(self.cfg)
         self.assertEqual((copied, skipped), (0, 1))
 
-    def test_清单判定只认UI图(self):
+    def test_清单只看目录存在_缺内置模板仍就绪(self):
         rows = {r[0]: r for r in dw.deploy_inventory(self.cfg)}
-        self.assertEqual(rows["workflows"][2], "缺失")        # 提速图还没铺
+        self.assertEqual(rows["workflows"][2], "就绪")        # 目录在 = 环境就绪
+        self.assertIn("待同步", rows["workflows"][3])          # 内置缺项只作提示
 
-    def test_源仓库没有UI图时以目标目录为准(self):
-        os.remove(os.path.join(self.dep, "workflows", self.ui_fn))
+    def test_仅工作流目录不存在才判缺失(self):
+        os.remove(self.canvas)                                 # 目录空了也不红
         rows = {r[0]: r for r in dw.deploy_inventory(self.cfg)}
         self.assertEqual(rows["workflows"][2], "就绪")
-
-    def test_源和目录都没有UI图才算缺失(self):
-        os.remove(os.path.join(self.dep, "workflows", self.ui_fn))
-        os.remove(self.canvas)
+        os.rmdir(self.wfdir)
         rows = {r[0]: r for r in dw.deploy_inventory(self.cfg)}
         self.assertEqual(rows["workflows"][2], "缺失")
+        self.assertIn("目录不存在", rows["workflows"][3])
 
     def test_画布原件目录不参与部署(self):
         sub = os.path.join(self.dep, "workflows", "SeedVR2-画布原件")
@@ -245,6 +244,70 @@ class TestRestoreWorkflows(unittest.TestCase):
         dw.restore_workflows(self.cfg)
         rows = {r[0]: r for r in dw.deploy_inventory(self.cfg)}
         self.assertEqual(rows["workflows"][2], "就绪")
+
+
+class TestAutoSyncWorkflows(unittest.TestCase):
+    """v1.10.2：内置模板自动同步 + manifest 语义（根因修复回归）。"""
+
+    def setUp(self):
+        base = tempfile.mkdtemp()
+        self.dep = os.path.join(base, "dep")
+        os.makedirs(os.path.join(self.dep, "workflows"))
+        self.comfy = os.path.join(base, "comfy")
+        self.wfdir = os.path.join(self.comfy, "user", "default", "workflows")
+        os.makedirs(self.wfdir)
+        self.fn = "Kandinsky-ImageSR-2.0-Flash-4倍放大.json"
+        self.src = os.path.join(self.dep, "workflows", self.fn)
+        self._write(self.src, {"nodes": [{"id": 1}]})
+        self.dst = os.path.join(self.wfdir, self.fn)
+        self.cfg = {"deploy_root": self.dep, "comfy_dir": self.comfy}
+
+    @staticmethod
+    def _write(path, data):
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False)
+
+    def _read(self, path):
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def test_启动同步只补新增且幂等(self):
+        self.assertEqual(dw.auto_sync_workflows(self.cfg), (1, 0, "工作流目录：%s" % self.wfdir))
+        self.assertEqual(self._read(self.dst), {"nodes": [{"id": 1}]})
+        self.assertEqual(dw.auto_sync_workflows(self.cfg)[:2], (0, 0))
+
+    def test_用户删掉内置件后自动同步不复活_显式恢复才补回(self):
+        dw.auto_sync_workflows(self.cfg)
+        os.remove(self.dst)
+        self.assertEqual(dw.auto_sync_workflows(self.cfg)[:2], (0, 0))
+        self.assertFalse(os.path.exists(self.dst))
+        copied, _skipped, _msg = dw.restore_workflows(self.cfg)
+        self.assertEqual(copied, 1)
+        self.assertTrue(os.path.exists(self.dst))
+
+    def test_用户改过的内置件永不被覆盖(self):
+        dw.auto_sync_workflows(self.cfg)
+        self._write(self.dst, {"nodes": [{"id": 999}]})        # 用户保存了修改
+        self._write(self.src, {"nodes": [{"id": 2}]})          # 仓库模板也升级了
+        self.assertEqual(dw.auto_sync_workflows(self.cfg)[:2], (0, 0))
+        self.assertEqual(self._read(self.dst), {"nodes": [{"id": 999}]})
+        dw.restore_workflows(self.cfg)                         # 显式恢复也不覆盖
+        self.assertEqual(self._read(self.dst), {"nodes": [{"id": 999}]})
+
+    def test_未改过的内置件随模板更新(self):
+        dw.auto_sync_workflows(self.cfg)
+        self._write(self.src, {"nodes": [{"id": 2}]})
+        self.assertEqual(dw.auto_sync_workflows(self.cfg)[:2], (0, 1))  # 新增 0 / 更新 1
+        self.assertEqual(self._read(self.dst), {"nodes": [{"id": 2}]})
+        self.assertEqual(dw.auto_sync_workflows(self.cfg)[:2], (0, 0))
+
+    def test_用户同名原件不被自动同步覆盖(self):
+        self._write(self.dst, {"nodes": [{"id": 7}]})           # 用户自己的文件
+        self._write(self.src, {"nodes": [{"id": 1}]})           # 仓库同名新模板
+        self.assertEqual(dw.auto_sync_workflows(self.cfg)[:2], (0, 0))
+        self.assertEqual(self._read(self.dst), {"nodes": [{"id": 7}]})
+        dw.restore_workflows(self.cfg)
+        self.assertEqual(self._read(self.dst), {"nodes": [{"id": 7}]})
 
 
 if __name__ == "__main__":
