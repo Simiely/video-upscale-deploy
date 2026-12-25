@@ -1,6 +1,6 @@
 # AGENTS.md · 项目规则
 
-> 📌 **文档基线**：2026-12-25（commit `44ee4e7`）启动器 v1.10.1：GitHub 直连超时自动回退 ghproxy 镜像（底座升级报错修复）；上一基线（`a619a1d`）v1.10.0 版本门槛 + Kandinsky / Z-Image 图片方案（7 组 22 项）；更早见 [docs/版本历史.md](docs/版本历史.md)
+> 📌 **文档基线**：2026-12-25（commit `dbb9850`）启动器 v1.10.2：根因修复「工作流目录总是失效」（清单仅判目录存在 + 启动自动同步内置 UI 模板 + manifest 保护用户改动/删除）；上一基线（`44ee4e7`）v1.10.1 GitHub 直连超时自动回退镜像；更早见 [docs/版本历史.md](docs/版本历史.md)
 > **更新文档/代码后，请更新此行**（日期 + 新 commit hash），并在 CHANGELOG 追加版本
 
 只写代码里看不出的信息。细节见 [DEVELOPMENT.md](DEVELOPMENT.md) 与 [docs/使用指南.md](docs/使用指南.md)。
