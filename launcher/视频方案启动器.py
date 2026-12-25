@@ -6,6 +6,7 @@
   服务卡：启动 / 重启、打开网页、停止
   工作流卡：目录、数量与格式结论、打开文件夹
   环境卡：部署检查摘要（含底座版本升级）、查看并处理
+  输出目录条：当前输出目录 + 打开输出目录按钮
   底部：运行日志 + 进度
 
 纯 tkinter 原生控件（直角面板 + tk.Button），零第三方依赖。
@@ -40,7 +41,7 @@ from ui_kit import (
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.13.1"                                 # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.14.0"                                 # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -224,7 +225,7 @@ class App(更新卡.更新卡, 部署卡.部署卡):
         app.pack(fill="both", expand=True, padx=S(16), pady=S(14))
         self.app = app
         app.columnconfigure(0, weight=1)
-        app.rowconfigure(3, weight=1, minsize=S(220))   # 日志吃剩余高度
+        app.rowconfigure(4, weight=1, minsize=S(180))   # 日志吃剩余高度
 
         self._build_topbar(app)        # row 0
         self._build_service_card(app)  # row 1
@@ -234,7 +235,8 @@ class App(更新卡.更新卡, 部署卡.部署卡):
         row.columnconfigure(1, weight=1)
         self._build_workflow_card(row)
         self._build_deploy_card(row)
-        self._build_logpane(app)       # row 3
+        self._build_output_row(app)    # row 3：输出目录直达
+        self._build_logpane(app)       # row 4
 
     def _build_topbar(self, parent):
         bar = tk.Frame(parent, bg=BG)
@@ -336,6 +338,34 @@ class App(更新卡.更新卡, 部署卡.部署卡):
             return
         self.log("[工作流] 已打开工作流目录：%s" % d, "dim")
 
+    # ---- 输出目录条 ----
+    def _build_output_row(self, parent):
+        """主页面直达输出目录：显示当前路径 + 一键打开。"""
+        card = Panel(parent, outer=BG, pad=(10, 8))
+        card.grid(row=3, column=0, sticky="ew", pady=(S(12), 0))
+        b = card.body
+        tk.Label(b, text="输出目录", bg=CARD, fg=TXT, font=f(10, True)).pack(side="left")
+        self.out_btn = RButton(
+            b, text="打开输出目录", command=self._open_output_dir, fill=CARD2, fg=TXT,
+            outer=CARD, font=f(9), pady=6, minwidth=150)
+        self.out_btn.pack(side="right")
+        self.out_path = tk.Label(
+            b, text=CONFIG.get("output_dir") or "（未配置）", bg=CARD, fg=TXT2, font=f(8),
+            anchor="w")
+        self.out_path.pack(side="left", fill="x", expand=True, padx=(S(12), S(10)))
+
+    def _open_output_dir(self):
+        """打开配置的输出目录（主页面与设置弹窗共用）。"""
+        d = (CONFIG.get("output_dir") or "").strip()
+        if not d or not os.path.isdir(d):
+            messagebox.showwarning("输出目录不存在", d or "（未配置）")
+            self.log("[输出] 输出目录不存在：%s" % (d or "（未配置）"), "warn")
+            return
+        if not rt.open_path("dir", d):
+            messagebox.showwarning("打不开目录", d)
+            return
+        self.log("[输出] 已打开输出目录：%s" % d, "dim")
+
     # ---- 设置弹窗 ----
     def _open_settings_window(self):
         win = self._settings_win
@@ -373,7 +403,7 @@ class App(更新卡.更新卡, 部署卡.部署卡):
         RButton(row, text="打开输入目录", command=lambda: self._open_dir(CONFIG["input_dir"]),
                 fill=CARD2, fg=TXT, outer=BG, font=f(9), pady=5,
                 stretch=True).pack(side="left", fill="x", expand=True)
-        RButton(row, text="打开输出目录", command=lambda: self._open_dir(CONFIG["output_dir"]),
+        RButton(row, text="打开输出目录", command=self._open_output_dir,
                 fill=CARD2, fg=TXT, outer=BG, font=f(9), pady=5,
                 stretch=True).pack(side="left", fill="x", expand=True, padx=(S(8), 0))
 
@@ -390,6 +420,8 @@ class App(更新卡.更新卡, 部署卡.部署卡):
         CONFIG[key] = value
         if key == "comfy_url":
             self.svc_url.configure(text=value)
+        if key == "output_dir":
+            self.out_path.configure(text=value or "（未配置）")
         self.log("[设置] %s = %s" % (rt.field_label(key), value), "hi")
         self.log(*rt.probe_line(CONFIG, key))
         self.settings.set_items(rt.config_items(CONFIG))
@@ -417,7 +449,7 @@ class App(更新卡.更新卡, 部署卡.部署卡):
     # ---- 底：运行日志 ----
     def _build_logpane(self, parent):
         holder = tk.Frame(parent, bg=BG)
-        holder.grid(row=3, column=0, sticky="nsew", pady=(S(10), 0))
+        holder.grid(row=4, column=0, sticky="nsew", pady=(S(10), 0))
 
         pane = Panel(holder, outer=BG, pad=(10, 8))
         pane.pack(fill="both", expand=True)

@@ -113,6 +113,25 @@ def main():
     check(all(w.winfo_width() >= w._w0 for w in btns),
           "服务卡按钮实际宽 ≥ 需求宽（无文字裁切）")
 
+    # 4.1) 主页面输出目录条：路径显示 + 打开按钮可点 + 不出底边
+    root.update_idletasks()
+    check(getattr(app, "out_btn", None) is not None
+          and app.out_btn.cget("text") == "打开输出目录",
+          "主页面输出目录按钮存在")
+    check(app.out_path.cget("text") == (v.CONFIG.get("output_dir") or "（未配置）"),
+          "主页面输出目录路径与配置一致：%s" % app.out_path.cget("text"))
+    check(app.out_btn.winfo_width() >= app.out_btn._w0,
+          "输出目录按钮实际宽 ≥ 需求宽（无文字裁切）")
+    from unittest import mock as _mock
+    with _mock.patch.object(v.rt, "open_path", return_value=True) as _op, \
+            _mock.patch.object(v.os.path, "isdir", return_value=True):
+        app._open_output_dir()
+    check(_op.call_args == _mock.call("dir", v.CONFIG.get("output_dir", "").strip()),
+          "输出目录按钮调用系统打开目录")
+    _btn_bottom = app.out_btn.winfo_rooty() + app.out_btn.winfo_height() - root.winfo_rooty()
+    check(_btn_bottom <= root.winfo_height(),
+          "输出目录按钮在窗口可视区内（底 %d ≤ 高 %d）" % (_btn_bottom, root.winfo_height()))
+
     app._open_settings_window()
     root.update_idletasks()
     check(app._settings_win is not None and app._settings_win.winfo_exists(),
