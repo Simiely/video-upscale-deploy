@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """部署清单体检：本机盘点（默认）+ 远端对账（--remote）。命令行跑，**不参与打包**。
 
-    python verify_deploy.py             # 本机盘点：就绪 N/15 + 逐项状态
+    python verify_deploy.py             # 本机盘点：就绪 N/总数 + 逐项状态（含待升级）
     python verify_deploy.py --remote    # 额外把 expect / sha256 与 ModelScope 远端对账
 
 逻辑断言（三态状态机、元组归一、`hf_paths_of` 覆盖等）已迁到
@@ -55,7 +55,7 @@ def real_report(cfg):
     todo = [r for r in rows if r[2] != "就绪"]
     print("【本机】就绪 %d / %d" % (len(ready), len(rows)))
     for r in rows:
-        mark = "OK  " if r[2] == "就绪" else "缺  "
+        mark = {"就绪": "OK  ", "待升级": "升  "}.get(r[2], "缺  ")
         print("  %s %-16s %-4s %-10s %s" % (mark, r[0], r[2],
                                             rt.human_size(r[5] or r[4] or 0), r[3]))
     if todo:

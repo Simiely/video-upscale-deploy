@@ -4,7 +4,7 @@
 重点守两件容易退化的东西：
   1. `expect` / `sha256` 的**元组归一**（清单里 None / 整数 / 元组三种写法混用，
      归一错了会把两个文件的大小错配，UI 上的「不完整」判定就全乱）；
-  2. `deploy_inventory` 的三态状态机（就绪 / 不完整 / 缺失）——2026-10-30 之前
+  2. `deploy_inventory` 状态机（就绪 / 不完整 / 缺失 / 待升级；v1.10.0 加版本门槛）——2026-10-30 之前
      verify_deploy 只在临时目录里"看一眼"，没有断言，改坏了也没人知道。
 """
 import json
@@ -96,6 +96,44 @@ class TestInventory(unittest.TestCase):
         cfg = {"comfy_dir": os.path.join(self.tmp, "nope"), "ffmpeg_dir": ""}
         row = {r[0]: r for r in dw.deploy_inventory(cfg)}["comfy_base"]
         self.assertEqual(row[2], "缺失")
+
+    def _comfy_base(self, version):
+        with open(os.path.join(self.comfy, "main.py"), "w", encoding="utf-8") as fh:
+            fh.write("# comfy\n")
+        if version is not None:
+            with open(os.path.join(self.comfy, "comfyui_version.py"), "w", encoding="utf-8") as fh:
+                fh.write('__version__ = "%s"\n' % version)
+        return self._rows()["comfy_base"]
+
+    def test_版本一致才就绪(self):
+        row = self._comfy_base("0.50.0")
+        self.assertEqual(row[2], "就绪")
+
+    def test_版本不符判待升级并带脚本(self):
+        row = self._comfy_base("0.47.3")
+        self.assertEqual(row[2], "待升级")
+        self.assertIn("当前 v0.47.3 → 锁 v0.50.0", row[3])
+        self.assertTrue(row[6])                         # 有安装脚本才能点「升级」
+
+    def test_版本文件缺失也判待升级(self):
+        row = self._comfy_base(None)
+        self.assertEqual(row[2], "待升级")
+        self.assertIn("版本未知", row[3])
+
+    def test_清单底座版本与_versions_锁定一致(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with open(os.path.join(root, "versions.json"), encoding="utf-8-sig") as fh:
+            lock = json.load(fh)
+        item = dl.by_key("comfy_base")
+        self.assertEqual(item["version"][2], lock["comfyui"]["describe"].lstrip("v"))
+
+    def test_所有带_hf_的条目_path_expect_sha_等长(self):
+        for it in dl.DEPLOY_ITEMS:
+            if not it.get("hf"):
+                continue
+            n = len(dl.hf_paths_of(it))
+            self.assertEqual(len(dl.expects_of(it)), n, it["key"])
+            self.assertEqual(len(dl.sha256_of(it)), n, it["key"])
 
 
 class TestProxyPolicy(unittest.TestCase):

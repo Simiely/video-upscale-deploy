@@ -4,6 +4,24 @@
 
 ---
 
+## 仓库 · 2026-12-25 · 启动器 v1.10.0：底座升级 + 图片超分 / 图片生成接入
+
+- **ComfyUI 底座**：锁版本 `v0.47.3` → **`v0.50.0`**（`908b255d`；合入 Kandinsky ImageSR 2.0 原生节点 PR #18511）
+- **启动器（v1.10.0）**：部署项新增可选 `version=(文件, 正则, 期望版本)` 门槛；`comfy_base` 检出 `v0.47.3` 时状态为「待升级」并给出「升级」按钮；
+  `安装ComfyUI.ps1` 遇到已有目录且 commit 与 `versions.json` 不一致时先要求停服，再切到锁定 commit 并重跑 requirements（保留 PyTorch 约束）；
+  部署清单 `GROUPS` 4 → **7 组**、`DEPLOY_ITEMS` 15 → **22 项**；`_size_text` / 状态颜色 / `verify_deploy` 同步支持「待升级」
+- **图片超分 · Kandinsky ImageSR 2.0（新目录 `05-KandinskyImageSR/`）**：
+  - 新增 `安装KandinskyImageSR.ps1`：装官方节点 `kandinskylab/kandinsky-image-sr`（`kandinsky-imagesr`，commit `f8119222`），
+    运行时 wheel `kandinsky-image-sr 1.2.0`（从 ModelScope 下载并校验 sha256），升级 `diffusers 0.41.0` / `transformers 5.20.2` 并锁定 PyTorch 栈，冒烟测试节点导入
+  - 权重（启动器「下载」按钮，ModelScope 优先 + sha256）：Flash 2B INT8 ConvRot（2.08 GB）、Flash 本地配置包（0.17 GB）、4B INT8 ConvRot（4.00 GB）
+  - 工作流（UI 格式）：`workflows/Kandinsky/Kandinsky-ImageSR-2.0-Flash-4倍放大.json`（官方自定义节点示例改本地路径）、`Kandinsky-ImageSR-2.0-4B-4倍放大.json`（0.50 官方模板）
+- **图片生成 · Z-Image Turbo INT8**：扩散模型 6.20 GB + 文本编码器 5.63 GB + 共用 `models/vae/ae.safetensors` 0.34 GB；
+  工作流 `workflows/ZImage/Z-Image-Turbo-INT8-文生图.json`（0.50 官方模板）
+- **暂未纳入**：FLUX 3 Image Klein（仓库 gated，需登录并同意 FLUX Kommunity License，待确认后再接）
+- **验证**：122 个 unittest、`check_ps.ps1`、`check_text.py`、`repo-kit` 通过；
+  `verify_deploy.py` 本机盘点 13/22（旧就绪项不变；`comfy_base` 正确显示「待升级 v0.47.3 → v0.50.0」；新增 9 项按预期提示缺失）
+- **待本机实测**：实际底座升级、18.4 GB 图片权重下载、Kandinsky / Z-Image 出图由用户通过启动器点击执行后验收
+
 ## 仓库 · 2026-12-05 · 配套升级：ComfyUI v0.37.0 → v0.47.3
 
 - **ComfyUI 底座**：`v0.37.0-25-g1568e6cf` → `v0.47.3`（`e99239bf`，479 个提交）；

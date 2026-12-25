@@ -7,14 +7,14 @@
 
 ## 仓库结构（v1.9.0 起）
 
-本仓库 = **部署包（根目录）+ 图形启动器（`launcher/`）+ 方案四视觉增强启动器（`04-VisualEnhancer/`）**。
+本仓库 = **部署包（根目录；v1.10.0 增 `05-KandinskyImageSR/` 图片超分节点）+ 图形启动器（`launcher/`）+ 方案四视觉增强启动器（`04-VisualEnhancer/`）**。
 `launcher/` 是 v1.9.0 从独立的 `video-launcher` 仓库用 **`git subtree`** 并入的 ——
 **完整提交历史都在这一棵历史里**（`git log --oneline -- launcher/` 可查），不是搬文件压平。
 
 | 区域 | 内容 | 语言 | 什么时候动 |
 |---|---|---|---|
-| 根：`00-ComfyUI底座/` ~ `03-SeedVR2/`、`common.ps1`、`检查环境.ps1` | 装环境、批量放大 | PowerShell 5.1 | 换引擎版本、调参数 |
-| `workflows/` | 13 份工作流图（11 份 API 扁平表 + 2 份画布原件） | JSON | 换模型、调档位 |
+| 根：`00-ComfyUI底座/` ~ `03-SeedVR2/`、`05-KandinskyImageSR/`、`common.ps1`、`检查环境.ps1` | 装环境、批量放大、图片超分节点 | PowerShell 5.1 | 换引擎版本、调参数 |
+| `workflows/` | 16 份工作流图（11 份 API 扁平表 + 2 份画布原件 + 3 份图片 UI 图） | JSON | 换模型、调档位 |
 | `launcher/` | 桌面启动器（界面 + 调度） | Python 3.12+ / tkinter | 改界面、改调度逻辑 |
 | `04-VisualEnhancer/` | 方案四：Merserk Visual Enhancer 下载/安装/启动器（非 ComfyUI） | Python 3.12+ / tkinter + sv-ttk | 改下载链路、界面、打包 |
 
@@ -27,13 +27,15 @@
 | 脚本运行环境 | Windows PowerShell **5.1**（不是 PowerShell 7，别用 `??`、`&&` 等新语法） |
 | 基础 Python | 3.12 / 3.13，自动探测（`common.ps1` 的 `Get-BasePython`） |
 | PyTorch | CUDA 版，按 cu130 → cu128 → cu126 依次尝试，验证 `torch.cuda.is_available()` |
-| ComfyUI | `comfyanonymous/ComfyUI`（**默认锁 `versions.json` 里的已验证 commit**；`-Latest` 才追 main），装进 `C:\AI\ComfyUI\.venv` |
+| ComfyUI | `comfyanonymous/ComfyUI`（**默认锁 `versions.json` 里的已验证 commit**，当前 **v0.50.0** / `908b255d`；`-Latest` 才追 main），装进 `C:\AI\ComfyUI\.venv` |
 | ComfyUI-Manager | `ltdrdata/ComfyUI-Manager` |
 | 视频读写节点 | `Kosinkadink/ComfyUI-VideoHelperSuite` |
 | 方案二节点 | `lihaoyun6/ComfyUI-FlashVSR_Ultra_Fast` |
 | 方案二权重 | HF `JunhaoZhuang/FlashVSR-v1.1`（4 个主要文件约 6.95 GB，落到 `models\FlashVSR-v1.1`） |
 | 方案三节点 | `numz/ComfyUI-SeedVR2_VideoUpscaler`（**v2.5.24**，自带 `inference_cli.py`） |
 | 方案三权重 | HF `numz/SeedVR2_comfyUI` + `AInVFX/SeedVR2_comfyUI` |
+| 图片超分（v1.10.0） | Kandinsky ImageSR 2.0：`kandinskylab/kandinsky-image-sr` 官方节点（`kandinsky-imagesr`，commit `f8119222`）+ Flash 2B / 4B INT8 ConvRot 权重 + 公共 `ae.safetensors` |
+| 图片生成（v1.10.0） | `Comfy-Org/z_image_turbo` INT8 ConvRot：扩散 6.20 GB + 文本编码器 5.63 GB，共用 `ae.safetensors` |
 | HF 下载源 | 默认 `hf-mirror.com`，可用环境变量 `HF_ENDPOINT` 覆盖 |
 | VEHelper 运行/打包 | Python 3.14.6（本机）+ tkinter + `sv-ttk` 2.6.1；PyInstaller 6.22.3，产物 `VEHelper.exe` |
 | 方案四外部程序 | `Merserk/dlss5-visual-enhancer` 桌面版，默认安装到 `D:\Tool\VisualEnhancer`（不入库） |
@@ -58,6 +60,7 @@
 - **SeedVR2 的 CLI 完全不处理音频**：`inference_cli.py` 的 `add_argument` 全表里没有任何音频项，输出天然无音轨。单文件与目录两种模式都由 `批量放大.ps1` 收尾时调 `Restore-AudioTrack` 用 ffmpeg 流拷贝接回（`-c:v copy -c:a copy`）。
 - **校验输出要看编码，不能只看「跑完了」**：SeedVR2 在 ffmpeg 后端不可用时会**静默退回 opencv**，写成 MPEG-4 Part 2（`codec_name=mpeg4`，同画质体积大得多）。用 ffprobe 核对 `codec_name` 应为 `h264`、帧数与源一致、有 `aac` 音轨。
 - **`VHS_LoadVideoPath` 连了 `audio` 就不能喂无音轨素材**：该节点的 audio 输出是**惰性对象**，被下游引用时才调 `get_audio()`（`videohelpersuite/utils.py`）；源没有 audio 流时 ffmpeg 报 `Output file does not contain any stream`，VHS 把 stderr 包成 Exception **直接抛，不做降级**——任务在 node 1 就 error，信息是 `VHS failed to extract audio from ...`。无音轨素材要么断开这条线（见 `workflows/FlashVSR/FlashVSR-放大2x-无音轨素材.json`），要么先补一条静音轨。用 `ffprobe -v error -show_entries stream=codec_type -of csv=p=0 x.mp4` 判断。
+- **启动器「升级」靠版本门槛**：`部署清单` 条目带 `version=(文件, 正则, 期望版本)` 时，文件都在但版本不符会显示「待升级」+「升级」按钮；`安装ComfyUI.ps1` 会把已有底座切到 `versions.json` 的 commit 再重装 requirements（运行中会拒绝）。改 ComfyUI 锁版本要同步 `部署清单.py` 的期望值与 `versions.json`。
 - **版本默认按 `versions.json` 锁**：安装脚本默认装已验证的 commit/tag/revision，加 `-Latest` 才追远端最新，并在节点加载 / 权重校验 / CLI 自检通过后回写锁文件。已存在的 git 目录只在工作区（已跟踪文件）干净时才更新，有本地改动会直接拒绝——别手动改完节点又跑 `-Latest`。日常查看 / 更新 / 卸载统一用 `版本管理.ps1`。
 - **ComfyUI 的产物只能落在 output 根目录之内**：`folder_paths.get_save_image_path()` 会校验，绝对路径（跨盘/同盘）与 `..\..` 一律抛 `Saving image outside the output folder is not allowed.`。改落点只能用启动参数 `--output-directory`（`启动ComfyUI.ps1` 已暴露为 `-OutputDirectory`，默认跟随 `common.ps1` 的 `UPSCALE_IO\output`）——**改工作流里的 `filename_prefix` 做不到**。
   - ⚠️ **配套坑（v1.9.1 修）**：既然落点**只**由启动参数决定，那**每一条拉起 ComfyUI 的路径都必须显式传它** —— 漏一条就多一个输出落点。启动器曾漏传，导致画布手动跑的产物落在 `<comfy_dir>\output`，而界面显示的是另一个目录（用户报"输出目录又变了"）。现在三处已统一到 `$OUTPUT_DIR`：`启动ComfyUI.ps1`、启动器 `launcher/`（v1.2.20）、`02-FlashVSR/批量放大.ps1 -AutoStart`（v1.9.1）。**以后新增任何拉起 ComfyUI 的代码点，都要把 `--output-directory` 带上。**

@@ -29,9 +29,12 @@ def _size_text(status, expect, actual):
 
     · 就绪 / 不完整 → 磁盘上的**实际占用**（目录递归合计，这才是"已安装多大"）
     · 缺失         → 需要下载的**期望大小**（告诉用户要腾多少空间）
+    · 待升级       → "-"（版本门槛，不按体积判定）
     · 都没有       → "-"
     以前只有权重项写了 expect，目录型条目一律 "-" —— 一列半空，看不出装了多少。
     """
+    if status == "待升级":
+        return "-"
     if status != "缺失" and actual:
         return rt.human_size(actual)
     if expect:
@@ -67,9 +70,9 @@ class 部署卡:
         self._deploy_sum = tk.Label(head, text="探测中…", bg=CARD, fg=TXT2, font=f(8))
         self._deploy_sum.pack(side="right")
 
-        self._deploy_todo = tk.Label(b, text="正在检查 15 项部署清单…", bg=CARD, fg=TXT2,
-                                     font=f(8), anchor="w", justify="left",
-                                     wraplength=S(380))
+        self._deploy_todo = tk.Label(
+            b, text="正在检查 %d 项部署清单…" % len(dl.DEPLOY_ITEMS), bg=CARD, fg=TXT2,
+            font=f(8), anchor="w", justify="left", wraplength=S(380))
         self._deploy_todo.pack(fill="x", pady=(S(8), S(9)))
 
         row = tk.Frame(b, bg=CARD)
@@ -91,7 +94,8 @@ class 部署卡:
         if status == "就绪":
             return tk.Label(parent, text="已安装", bg=CARD, fg="#7FB77E", font=f(7))
         if item and item.get("script"):
-            return RButton(parent, text="安装",
+            label = "升级" if status == "待升级" else "安装"
+            return RButton(parent, text=label,
                            command=lambda: self.deploy.install(item["key"], item["script"]),
                            fill=CARD2, fg=TXT, outer=CARD, font=f(8), pady=1, minwidth=46)
         if item and item.get("restore"):
@@ -113,6 +117,8 @@ class 部署卡:
         """行内状态短句：缺失→「缺失 · 需 X」；不完整→「不完整 · 已有 X / 需 Y」。"""
         if status == "就绪":
             return ""
+        if status == "待升级":
+            return status
         if status == "不完整" and actual:
             tail = "已有 " + rt.human_size(actual)
             if expect:
@@ -170,8 +176,8 @@ class 部署卡:
         tk.Label(head, text="部署清单", bg=BG, fg=TXT, font=f(12, True)).pack(side="left")
         RButton(head, text="刷新", command=lambda: self._refresh_deploy(verbose=True),
                 fill=CARD2, fg=TXT, outer=BG, font=f(9), pady=3).pack(side="right")
-        tk.Label(win, text="按工作流分组：公共组件装一次就够；下面三套方案各装各的，只用哪条就装哪条。"
-                           "就绪项显示「已安装」，缺失项给「安装」或「下载」。",
+        tk.Label(win, text="按用途分组：公共组件装一次就够；其余按需安装/下载。"
+                           "就绪项显示「已安装」，缺失项给「安装」或「下载」，版本不符给「升级」。",
                  bg=BG, fg=TXT2, font=f(8), anchor="w").pack(fill="x", padx=S(16))
 
         scroll = ScrollFrame(win, bg=BG, scrollbar=True, wheel="host")
@@ -205,6 +211,8 @@ class 部署卡:
         head.pack(fill="x")
         if ready == total:
             chip, color = "全部就绪", "#7FB77E"
+        elif all(r[2] == "待升级" for r in grows if r[2] != "就绪"):
+            chip, color = "待升级 %d 项" % (total - ready), "#E5A04C"
         else:
             chip, color = "缺 %d 项" % (total - ready), "#E06C75"
         # 标题前的状态点：不展开卡片也能看出这一组有没有缺口
@@ -225,7 +233,8 @@ class 部署卡:
         name_cells = []
         for idx, (key, name, status, note, expect, actual, script) in enumerate(grows):
             item = dl.by_key(key)
-            color = {"就绪": "#7FB77E", "缺失": "#E06C75", "不完整": "#E5A04C"}.get(status, TXT2)
+            color = {"就绪": "#7FB77E", "缺失": "#E06C75", "不完整": "#E5A04C",
+                     "待升级": "#E5A04C"}.get(status, TXT2)
             txt = _clip_text("%s（%s）" % (name, note), 46) if note else name
             name_cell = tk.Label(grid, text=txt, bg=CARD, fg=TXT, font=f(9), anchor="w",
                                  justify="left")

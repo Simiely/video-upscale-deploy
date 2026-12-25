@@ -1,6 +1,6 @@
-# video-upscale-deploy · 本地视频放大部署包 + 图形启动器
+# video-upscale-deploy · 本地视频放大 / 图片超分与生成部署包 + 图形启动器
 
-> 面向 RTX 4070 Super 12G / 4070 Ti Super 16G / RTX 4090 24G 三张显卡的**可执行**本地视频放大方案。
+> 面向 RTX 4070 Super 12G / 4070 Ti Super 16G / RTX 4090 24G 三张显卡的**可执行**本地视频放大与图片方案。
 > 环境用 PowerShell 装，日常用图形界面跑 —— 不需要写代码。
 
 一套脚本，两种画质与速度的取舍：**日常批量用 FlashVSR，正式出片用 SeedVR2。**
@@ -9,9 +9,10 @@
 
 | 组成部分 | 位置 | 干什么 |
 |---|---|---|
-| **部署包** | 根目录 `00-ComfyUI底座/` ~ `03-SeedVR2/` | **装环境**：底座、两套引擎、ffmpeg 体检，全是 PowerShell |
-| **图形启动器** | [`launcher/`](launcher/) | **日常用**：一个窗口管住启动服务、打开工作流目录、部署自检、实时看日志 |
+| **部署包** | 根目录 `00-ComfyUI底座/` ~ `03-SeedVR2/`、`05-KandinskyImageSR/` | **装环境**：底座、两套视频引擎、图片超分节点、ffmpeg 体检，全是 PowerShell |
+| **图形启动器** | [`launcher/`](launcher/) | **日常用**：一个窗口管住启动服务、打开工作流目录、部署自检与升级、实时看日志 |
 | **视觉增强启动器** | [`04-VisualEnhancer/`](04-VisualEnhancer/) | **方案四**：下载 / 安装 / 启动 Merserk Visual Enhancer（非 ComfyUI） |
+| **图片方案** | 启动器「环境 → 查看并处理」 | **图片超分 / 生成**（v1.10.0）：Kandinsky ImageSR Flash/4B 与 Z-Image Turbo，节点、权重、工作流都走启动器 |
 
 > **v1.9.0 起两个仓库合并**：原先独立的 [`video-launcher`](https://github.com/Simiely/video-launcher) 仓库整体并入本仓库的 [`launcher/`](launcher/)。
 > 从此工作流改名、路径调整只需改一处，不再需要两个仓库来回同步。
@@ -54,7 +55,7 @@
 # 0. 环境体检（只读，随时可重跑，不改任何东西）
 powershell -ExecutionPolicy Bypass -File .\检查环境.ps1
 
-# 1. ComfyUI 底座（方案二、三共用，只需装一次）
+# 1. ComfyUI 底座（视频三套与图片方案共用；v0.50.0 起支持 Kandinsky 4B，旧版可在启动器点「升级」）
 powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\安装ComfyUI.ps1
 
 # 2. 方案二：FlashVSR
@@ -117,7 +118,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 |---|---|---|
 | [launcher/README.md](launcher/README.md) | 使用者 | 图形启动器：界面说明、改设置、启动自检、打包（含 tkinter 打包坑） |
 | [04-VisualEnhancer/README.md](04-VisualEnhancer/README.md) | 使用者 | 方案四：VEHelper 用法、下载/续传链路、模型限制、打包与测试 |
-| [workflows/README.md](workflows/README.md) | 使用者 | 图形界面工作流：拖入即用、两个 FlashVSR 版本的区别、参数速查、实测性能 |
+| [workflows/README.md](workflows/README.md) | 使用者 | 图形界面工作流：拖入即用、两个 FlashVSR 版本的区别、图片超分/生成工作流、参数速查、实测性能 |
 | [docs/使用指南.md](docs/使用指南.md) | 命令行用户 | 执行顺序、每个步骤的作用、全部参数说明、显卡分配、图形界面连线表、常见问题、修订记录（图形启动器见 [launcher/README.md](launcher/README.md)） |
 | [docs/目录结构.md](docs/目录结构.md) | 使用者 / 开发者 | 逐文件注释的完整目录树 |
 | [docs/架构.md](docs/架构.md) | 开发者 | 组件职责、`common.ps1` 能力、两条批量通道、关键设计决策、性能基准 |
@@ -137,7 +138,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 - FlashVSR：原模型 <https://github.com/OpenImagingLab/FlashVSR>，ComfyUI 节点 <https://github.com/lihaoyun6/ComfyUI-FlashVSR_Ultra_Fast>
 - SeedVR2：原模型 <https://github.com/ByteDance-Seed/SeedVR>，ComfyUI 节点 <https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler>
 - VideoHelperSuite：<https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite>
-- 权重仓库：`JunhaoZhuang/FlashVSR-v1.1`、`numz/SeedVR2_comfyUI`、`AInVFX/SeedVR2_comfyUI`
+- 权重仓库：`JunhaoZhuang/FlashVSR-v1.1`、`numz/SeedVR2_comfyUI`、`AInVFX/SeedVR2_comfyUI`、`kandinskylab/Kandinsky-ImageSR-2.0-Flash`、`kandinskylab/Kandinsky-ImageSR-2.0`、`Comfy-Org/z_image_turbo`
 
 ## 说明
 

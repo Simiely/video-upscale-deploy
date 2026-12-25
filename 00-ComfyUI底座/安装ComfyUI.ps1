@@ -49,9 +49,24 @@ if (Test-Path (Join-Path $COMFY_DIR 'main.py')) {
   if ($Latest) {
     Update-GitRepo -Path $COMFY_DIR
   } else {
-    $have = Get-GitDescribe -Path $COMFY_DIR
-    $want = if ($comfyPin) { $comfyPin.describe } else { '未锁定' }
-    Write-Done "已存在（$have，锁 $want），保留当前版本；加 -Latest 可更新"
+    $pinCommit = if ($comfyPin) { $comfyPin.commit } else { '' }
+    $head = Get-GitHead -Path $COMFY_DIR
+    if ($pinCommit -and $head -and $head -ne $pinCommit) {
+      # 启动器「升级」按钮走这里：把已有底座切到 versions.json 锁定的版本，再重装依赖。
+      # 运行中切源码会撞文件占用，也和当前进程里的模块版本不一致，先要求停服务。
+      if (Test-ComfyApi) {
+        throw "ComfyUI 正在运行（$COMFY_URL）。请先在启动器里停止服务，再点「升级」。"
+      }
+      $have = Get-GitDescribe -Path $COMFY_DIR
+      $want = if ($comfyPin.describe) { $comfyPin.describe } else { $pinCommit.Substring(0, 7) }
+      Write-Note "已有版本 $have，准备切换到锁定的 $want（$($pinCommit.Substring(0, 7))）"
+      Update-GitRepo -Path $COMFY_DIR -Target $pinCommit
+      Write-Done "已切换到锁定版本 $want"
+    } else {
+      $have = Get-GitDescribe -Path $COMFY_DIR
+      $want = if ($comfyPin) { $comfyPin.describe } else { '未锁定' }
+      Write-Done "已存在（$have，锁 $want），版本一致，保留当前版本；加 -Latest 可更新"
+    }
   }
 } else {
   & git clone https://github.com/comfyanonymous/ComfyUI.git $COMFY_DIR

@@ -58,6 +58,28 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 > 这些是 API 格式图，供脚本执行；启动器 v1.8.0 起不再推送，只负责列出并打开
 > ComfyUI 工作流目录里可打开的 UI 格式图，运行统一在 ComfyUI 左下角「工作流」里进行。
 
+### 图片超分 / 图片生成（UI 格式，2026-12-25 新增）
+
+> 走 **ComfyUI v0.50.0**（`4B` 与 `Z-Image INT8` 是 0.50 官方模板；`Flash` 用官方自定义节点）。
+> 依赖与权重在启动器「环境 → 查看并处理」里按「图片公共 / 图片超分 / 图片生成」三组安装、下载。
+
+| 文件 | 模型 | 输入 → 输出 | 需要的部署项 |
+|---|---|---|---|
+| [Kandinsky/Kandinsky-ImageSR-2.0-Flash-4倍放大.json](Kandinsky/Kandinsky-ImageSR-2.0-Flash-4倍放大.json) | Flash 2B INT8 ConvRot（5.5 GiB 显存档）| 任意图片 → 4× | 图片公共 VAE + Kandinsky 节点 + Flash 权重 + Flash 配置包 |
+| [Kandinsky/Kandinsky-ImageSR-2.0-4B-4倍放大.json](Kandinsky/Kandinsky-ImageSR-2.0-4B-4倍放大.json) | ImageSR 2.0 4B INT8 ConvRot（9.4 GiB 显存档）| 任意图片 → 4×（模板提供 x1/x2/x4）| 图片公共 VAE + Kandinsky 4B 权重（ComfyUI 原生节点，无需自定义节点）|
+| [ZImage/Z-Image-Turbo-INT8-文生图.json](ZImage/Z-Image-Turbo-INT8-文生图.json) | Z-Image Turbo INT8 ConvRot | 文本 → 1024×1024 图片（8 步）| 图片公共 VAE + Z-Image 扩散模型 + 文本编码器 |
+
+**图片工作流参数提示**
+
+- **Flash 工作流**的加载节点已预填 `model = models/Kandinsky-ImageSR-2.0-Flash`、
+  `transformer_weights = Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors`。
+  前者要求 ComfyUI 的工作目录是 `C:\AI\ComfyUI`（启动器与 `启动ComfyUI.ps1` 都会设好）；
+  若你从别的目录手动起 `python main.py`，把 `model` 改成绝对路径 `C:\AI\ComfyUI\models\Kandinsky-ImageSR-2.0-Flash`。
+- **4B 工作流**出自 ComfyUI 0.50 官方模板（内部是子图，双击可展开），
+  模型用 `Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors`，VAE 用 `models/vae/ae.safetensors`。
+- **Z-Image** 的提示词默认是一段英文人像示例，换成中文也可以；`Steps = 8`、`CFG = 1` 不要调高。
+- 图片模型在 12GB 显存上跑 4K 放大时建议先试 **Flash 2B**；4B 更慢、更吃显存，但细节与纹理更稳。
+
 ### 命名对照（2026-10-14 改名）
 
 | 旧名 | 新名 |
@@ -82,7 +104,10 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 
 ---
 
-## 为什么不给 UI 格式，只给这种 JSON
+## 为什么视频给 API JSON、图片给 UI JSON（v1.10.0 起）
+
+> 视频三类沿用 API JSON（下文解释）；**3 份图片工作流**来自官方 UI 模板（带 `nodes` 数组），
+> 启动器「恢复」时会压平铺进 `{comfy_dir}\user\default\workflows`，直接在 ComfyUI 左下角「工作流」打开。
 
 ComfyUI 前端源码（`comfyui_frontend_package/static/assets/settingStore-*.js`）里有这段判定：
 

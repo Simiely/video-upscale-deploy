@@ -72,10 +72,11 @@ def main():
     check(isinstance(app, v.部署卡.部署卡), "App 实例是 部署卡 mixin 的实例")
     check(v.部署卡.CONFIG is v.CONFIG, "部署卡.CONFIG 与主程序是同一个字典")
 
-    # 2) 部署卡真的刷出了 15 项
+    # 2) 部署卡真的刷出了清单全部条目
     rows = v.dw.deploy_inventory(v.CONFIG)
-    check(len(rows) == 15, "清单 15 项（实际 %d）" % len(rows))
-    print("        就绪 %d / 15" % sum(1 for r in rows if r[2] == "就绪"))
+    total = len(v.部署卡.dl.DEPLOY_ITEMS)
+    check(len(rows) == total, "清单 %d 项（实际 %d）" % (total, len(rows)))
+    print("        就绪 %d / %d" % (sum(1 for r in rows if r[2] == "就绪"), total))
     sum_lab = getattr(app, "_deploy_sum", None)
     check(sum_lab is not None, "侧栏部署摘要控件存在")
     if sum_lab is not None:

@@ -15,6 +15,7 @@ workflows_dir 三个基础件）。本模块不 import ui_kit、不建控件。
 import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -31,10 +32,12 @@ def deploy_inventory(cfg):
     """探测 部署清单.DEPLOY_ITEMS 的每一项，返回探测结果。
 
     返回：list of (key, 名称, 状态, 说明, 期望大小, 实际大小, 脚本)
-      状态 ∈ {"就绪", "缺失", "不完整"}
+      状态 ∈ {"就绪", "缺失", "不完整", "待升级"}
         · 就绪       ：root 下 check 文件全部存在，且（若有期望大小）大小达标
         · 不完整     ：某文件/目录实测大小 < 期望（"下了一半"），或 check 不全但有残件
         · 缺失       ：根未配置/不存在，或 check 文件/目录全不存在
+        · 待升级     ：check 文件齐全，但条目 `version` 指定的版本与期望不一致
+                       （v1.10.0：ComfyUI 底座 0.47.3 → 0.50.0 时给出「升级」按钮）
 
     v1.2.27：多返回一个「实际大小」（`path_size`）。
     以前只有权重文件写了 expect，于是目录型条目（custom_nodes/*、models/FlashVSR-v1.1…）
@@ -106,15 +109,38 @@ def deploy_inventory(cfg):
         else:
             status = "就绪"
             note = ""
+        if status == "就绪" and it.get("version"):
+            cur, want = _read_version(root, it["version"])
+            if cur != want:
+                rows.append((it["key"], it["name"], "待升级",
+                             "当前 %s → 锁 %s" % (("v" + cur) if cur else "版本未知",
+                                                 ("v" + want) if want else "未锁定"),
+                             total_expect, actual, it["script"]))
+                continue
         rows.append((it["key"], it["name"], status, note, total_expect, actual, it["script"]))
     return rows
+
+
+def _read_version(root, spec):
+    """按条目 `version=(相对 root 的文件, 正则, 期望版本)` 读出当前版本。
+
+    读不到文件 / 匹配不到版本都返回 None（仍会判「待升级」，让升级脚本去修），
+    不让损坏的版本文件把整份清单探测打崩。
+    """
+    rel, pattern, want = spec
+    try:
+        with open(os.path.join(root, rel), encoding="utf-8-sig") as fh:
+            m = re.search(pattern, fh.read())
+    except (OSError, re.error):
+        return None, want
+    return (m.group(1).strip() if m else None), want
 
 
 def path_size(p):
     """文件 → 自身字节数；目录 → 递归合计；不存在 → 0。
 
     走 os.scandir 而不是 os.walk + getsize：实测 ComfyUI-Manager（14.8 MB / 上千文件）
-    只要 36 ms，15 项全量探测不到 100 ms，主线程直接算不会卡。
+    只要 36 ms，22 项全量探测不到 100 ms，主线程直接算不会卡。
     """
     try:
         if os.path.isfile(p):

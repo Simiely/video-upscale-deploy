@@ -17,6 +17,8 @@
 #   script  一键安装脚本（相对 deploy_root；"" = 暂无脚本）
 #   installer  内置 Python 安装器名（v1.4.0；"ffmpeg" = 走 运行时.install_ffmpeg，不用 .ps1）
 #   install_bytes  脚本/内置安装器的估算体积（v1.4.0；仅用于「磁盘空间预检」）
+#   version **可选**：版本门槛（相对 root 的文件, 提取版本号的正则, 期望版本）。
+#           文件都在但版本不一致 → 状态「待升级」，动作按钮显示「升级」（v1.10.0，ComfyUI 底座用）
 #   desc    一句话描述
 #
 # 数据实测于 2026-10-26，与 docs/交接-缺失下载部署.md §4 一致。
@@ -34,16 +36,20 @@
 
 GROUPS = (
     # (分组键, 卡片标题, 一句话说明)
-    ("common", "公共组件", "三条工作流都要用的底座与通用依赖"),
+    ("common", "公共组件", "所有工作流都要用的底座与通用依赖"),
     ("flashvsr", "FlashVSR", "方案二 · 快速的视频超分（ComfyUI 节点 + 权重）"),
     ("seedvr2", "SeedVR2", "方案三 · 高质量视频修复/放大（ComfyUI 节点 + 权重）"),
     ("h3", "MiniMax H3", "方案四 · 文生视频 / 图生视频（ComfyUI 原生目录）"),
+    ("image_common", "图片公共", "图片模型共用 VAE：ae.safetensors（Kandinsky 4B 与 Z-Image 都要）"),
+    ("image_upscale", "图片超分", "Kandinsky ImageSR 2.0 · 图片放大（Flash 2B 节点 + 权重 / 4B 权重）"),
+    ("image_gen", "图片生成", "Z-Image Turbo INT8 · 文生图（扩散模型 + 文本编码器）"),
 )
 
 DEPLOY_ITEMS = (
     # ---------- 公共：ComfyUI 底座 ----------
     dict(key="comfy_base", group="common", name="ComfyUI 底座", root="comfy_dir",
          check=("main.py",), expect=None,
+         version=("comfyui_version.py", r'__version__\s*=\s*"([^"]+)"', "0.50.0"),
          script="00-ComfyUI底座/安装ComfyUI.ps1",
          desc="ComfyUI 主程序（{comfy_dir}）"),
     dict(key="comfy_py", group="common", name="ComfyUI Python", root="comfy_dir",
@@ -126,6 +132,63 @@ DEPLOY_ITEMS = (
          expect=1956193000, hf="Comfy-Org/MiniMax-H3",
          sha256=("2339acdf19bfe123f46b971ea35d367a84adb85de43627e1eceafa5a5b2b111e",),
          script="", desc="MiniMax-H3 · 1.96 GB"),
+
+    # ---------- 图片公共：Kandinsky 4B 与 Z-Image 共用 FLUX VAE ----------
+    dict(key="w_image_vae", group="image_common", name="图片共用 VAE", root="comfy_dir",
+         check=("models/vae/ae.safetensors",),
+         expect=335304388, hf="Comfy-Org/z_image_turbo",
+         hf_path="split_files/vae/ae.safetensors",
+         sha256=("afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38",),
+         script="", desc="Comfy-Org/z_image_turbo · 0.34 GB · 与 Kandinsky 4B 共用"),
+
+    # ---------- 图片超分：Kandinsky ImageSR 2.0（Flash 2B / 4B INT8） ----------
+    dict(key="node_kandinsky", group="image_upscale", name="Kandinsky 节点", root="comfy_dir",
+         check=("custom_nodes/kandinsky-imagesr",), expect=None,
+         script="05-KandinskyImageSR/安装KandinskyImageSR.ps1",
+         install_bytes=300 * 1024 * 1024,
+         desc="官方自定义节点（kandinskylab，支持 Flash 2B；4B 也可走 0.50 原生节点）"),
+    dict(key="w_kandinsky_flash", group="image_upscale", name="Kandinsky Flash 2B 权重",
+         root="comfy_dir",
+         check=("models/diffusion_models/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors",),
+         expect=2077009336, hf="kandinskylab/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot",
+         hf_path="Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors",
+         sha256=("8f40eb1821cf3391f54a688fa955c701d06cd577b27ac5b191636b6bd85f38d9",),
+         script="", desc="Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot · 2.08 GB"),
+    dict(key="w_kandinsky_flash_cfg", group="image_upscale", name="Kandinsky Flash 配置包",
+         root="comfy_dir",
+         check=("models/Kandinsky-ImageSR-2.0-Flash/model_index.json",
+                "models/Kandinsky-ImageSR-2.0-Flash/transformer/config.json",
+                "models/Kandinsky-ImageSR-2.0-Flash/vae/config.json",
+                "models/Kandinsky-ImageSR-2.0-Flash/vae/diffusion_pytorch_model.safetensors"),
+         expect=(477, 2346, 824, 167666902),
+         hf="kandinskylab/Kandinsky-ImageSR-2.0-Flash",
+         hf_path=("model_index.json", "transformer/config.json", "vae/config.json",
+                  "vae/diffusion_pytorch_model.safetensors"),
+         sha256=("30b0f0c5820935680b243b3b1e388cc57db06f2cfa2d41f091ebcb99b29bbab7",
+                 "4e42214c8fc8bf9e7f6a394a28148d3a375089e03c7c1810d1b72ee8713e1837",
+                 "d37d708148a6d63f00080f2e9ab67904de8a52cb75b2601b1ca9dbd3674850a1",
+                 "f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3"),
+         script="", desc="Flash 自定义节点用的本地 Diffusers 配置 + VAE · 0.17 GB"),
+    dict(key="w_kandinsky_4b", group="image_upscale", name="Kandinsky 4B 权重", root="comfy_dir",
+         check=("models/diffusion_models/Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors",),
+         expect=4002479920, hf="kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot",
+         hf_path="Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors",
+         sha256=("0235bdb16fa3c6c1169975b247f70f52127ceecae76b58399955a2172ddaf084",),
+         script="", desc="Kandinsky-ImageSR-2.0-INT8-ConvRot · 4.00 GB · 需配「图片共用 VAE」"),
+
+    # ---------- 图片生成：Z-Image Turbo INT8 ----------
+    dict(key="w_zimage_dit", group="image_gen", name="Z-Image 扩散模型", root="comfy_dir",
+         check=("models/diffusion_models/z_image_turbo_int8_convrot.safetensors",),
+         expect=6201001296, hf="Comfy-Org/z_image_turbo",
+         hf_path="split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors",
+         sha256=("be517ebd47c912a5626a588e1aeea43e6be4a43c0cdcd2b48a2a780d9f358635",),
+         script="", desc="Comfy-Org/z_image_turbo · 6.20 GB · INT8 ConvRot"),
+    dict(key="w_zimage_te", group="image_gen", name="Z-Image 文本编码器", root="comfy_dir",
+         check=("models/text_encoders/qwen_3_4b_fp8_mixed.safetensors",),
+         expect=5631994051, hf="Comfy-Org/z_image_turbo",
+         hf_path="split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors",
+         sha256=("72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",),
+         script="", desc="Comfy-Org/z_image_turbo · 5.63 GB · 需配「图片共用 VAE」"),
 )
 
 

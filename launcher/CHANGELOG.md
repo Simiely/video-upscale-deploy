@@ -2,6 +2,25 @@
 
 本文件记录本项目的版本变更。格式：版本号 + 日期 + 变更分类。
 
+## v1.10.0 · 2026-12-25
+
+**环境卡支持「底座升级」与图片模型部署：点启动器就能把 ComfyUI 从 v0.47.3 升到 v0.50.0，并装 Kandinsky / Z-Image。**
+
+### 新增
+- `部署清单.py`：`comfy_base` 加 `version=("comfyui_version.py", 正则, "0.50.0")`；新增 3 组（图片公共 / 图片超分 / 图片生成）与 7 项（公共 VAE、Kandinsky 节点、Flash 权重、Flash 配置包、4B 权重、Z-Image 扩散、Z-Image 文本编码器）；总数 15 → 22
+- `部署下载.py`：`deploy_inventory` 支持 `version` 门槛与第 4 种状态「待升级」（附「当前 v0.47.3 → 锁 v0.50.0」说明）；新增 `_read_version`
+- `部署卡.py`：「待升级」显示琥珀色、大小列 `-`、动作按钮文字改「升级」；启动占位文案改为按 `len(dw.DEPLOY_ITEMS)` 动态生成；说明文案改为适用全部用途分组
+- 根仓 `05-KandinskyImageSR/安装KandinskyImageSR.ps1` + `common.ps1` `Install-ComfyNode -SkipRequirements`（节点 `requirements.txt` 是 `.[gguf,convrot]`，改由脚本安装）
+
+### 修复
+- `00-ComfyUI底座/安装ComfyUI.ps1`：已有底座且 commit 与 `versions.json` 锁值不一致时，先拒绝运行中的服务，再切到锁 commit 并重装依赖（此前只有 `-Latest` 才会更新，启动器点按钮无效）
+
+### 验证
+- 122 个 unittest 全过（新增版本门槛 / 版本文件缺失 / 清单与 versions.json 一致 / 多文件 hf 清单等 5 条）
+- `verify_deploy.py` 本机盘点：`comfy_base` 待升级 + 新 7 项缺失提示符合预期（13/22 就绪）
+- `tools/check_ps.ps1`、Windows PowerShell 5.1 解析器、`tools/check_text.py`、`repo-kit` 全过；exe 已重新打包
+- 真实升级 / 权重下载 / 出图尚未在本机执行（由用户点启动器完成）
+
 ## v1.9.2 · 2026-12-05
 
 **代码减负：删掉没有入口的控件与 HTTP 写入能力，界面不变。**

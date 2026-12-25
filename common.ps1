@@ -437,7 +437,8 @@ function Install-ComfyNode {
     [Parameter(Mandatory = $true)][string]$RepoUrl,
     [Parameter(Mandatory = $true)][string]$DirName,
     [string]$Commit = '',
-    [switch]$Latest
+    [switch]$Latest,
+    [switch]$SkipRequirements   # 节点 requirements 不能直接 pip -r（如含 ".[convrot]"）时由调用方自己装依赖
   )
   Assert-ComfyReady
   $target = Join-Path $COMFY_NODES $DirName
@@ -459,6 +460,10 @@ function Install-ComfyNode {
     } else {
       Write-Done "已克隆 $DirName（最新版）"
     }
+  }
+  if ($SkipRequirements) {
+    Write-Detail "$DirName 源码已就位（依赖由调用脚本安装）"
+    return
   }
   $req = Join-Path $target 'requirements.txt'
   if (Test-Path $req) {
