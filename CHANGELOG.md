@@ -4,6 +4,18 @@
 
 ---
 
+## v1.15.0 · 2026-12-25
+
+**发版快照（仓库 v1.15.0 / 启动器 v1.10.3）。** 收口自 v1.13.2 以来的未发版改动（含 v1.14.0 文档归档与启动器 v1.8.0–v1.10.3），本次重点：
+
+- **启动器 v1.10.3**：工作流实体迁到 `workflow-library/<模型>/`（`FlashVSR` / `SeedVR2` / `MiniMax-H3` / `Kandinsky` / `Z-Image`），ComfyUI `user/default/workflows` 改为指向库的 Windows 目录联接；启动器递归扫描并显示库路径；`workflow_library_dir` 可经 `启动器配置.json` 覆盖。
+- **底座与图片模型**：ComfyUI 底座锁 **v0.50.0**（`908b255d`）；部署清单扩到 22 项，新增底座版本门槛「待升级/升级」与 Kandinsky ImageSR、Z-Image Turbo 共 7 项。
+- **修复**：GitHub 直连 443 超时自动回退 `ghproxy.net` → `gh-proxy.com`（v1.10.1）；「工作流目录总是失效」根因修复——清单仅判目录存在，启动自动同步内置模板并记 manifest，不覆盖用户改动、不碰同名原件、不复活用户删除项（v1.10.2）。
+- **结构与界面**：启动器 v1.9.0 起收敛为单页（服务 / 工作流 / 环境 / 日志）；v1.10.0 起环境卡接入图片模型部署与底座升级。
+- **验证**：CI 等价五项（repo-kit / check_text / check_ps / kit lock / 行尾）通过；启动器 134 个用例 + VEHelper 20 个用例通过；`pylint --enable=E` 10/10；UI / exe 冒烟通过（平均亮度 41.1 / 44.6，exe 无新增可见控制台窗口）；`verify_deploy.py` 本机就绪 17/22，缺 5 项为待下载图片模型。
+
+---
+
 ## 仓库 · 2026-12-25 · 启动器 v1.10.3：工作流库按模型分文件夹 + ComfyUI 目录联接
 
 - **布局**：工作流实体迁到 `C:\AI\video-upscale-deploy\workflow-library\<模型>\`，分 `FlashVSR` / `SeedVR2` / `MiniMax-H3` / `Kandinsky` / `Z-Image` 五个文件夹；`C:\AI\ComfyUI\user\default\workflows` 改为指向该库的 Windows 目录联接（junction），ComfyUI 照常读写
