@@ -1,6 +1,6 @@
 # AGENTS.md · 项目规则
 
-> 📌 **文档基线**：2026-12-25（commit `a93efce`）**仓库 v1.15.0 / 启动器 v1.10.3**：工作流实体迁到 `workflow-library/<模型>/`（5 个模型文件夹）+ ComfyUI 目录联接，启动器递归扫描/显示库路径；上一基线（`b43ab9c`）v1.10.3 规范补齐；更早见 [docs/版本历史.md](docs/版本历史.md)
+> 📌 **文档基线**：2026-12-25（commit `cec29d5`）**仓库 v1.16.0 / 启动器 v1.12.0**：启动器深色极简原生 Tk 单页 + P0/A+ 收口（部署资源拆分、控制器路由、JobRunner 可关闭、空闲探测降耗、LinkButton）；上一基线（`d10cbfd`）单主线清理；更早见 [docs/版本历史.md](docs/版本历史.md)
 > **更新文档/代码后，请更新此行**（日期 + 新 commit hash），并在 CHANGELOG 追加版本
 
 只写代码里看不出的信息。细节见 [DEVELOPMENT.md](DEVELOPMENT.md) 与 [docs/使用指南.md](docs/使用指南.md)。
