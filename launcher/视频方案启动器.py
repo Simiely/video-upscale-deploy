@@ -2,7 +2,7 @@
 """ComfyUI 启动器 —— 只管把 ComfyUI 拉起来，工作流在 ComfyUI 里跑。
 
 界面（v1.9.0 单页，深色原始 Tk 极简版）：
-  顶栏：标题 + 状态 / 刷新 / 设置
+  顶栏：标题 + 状态 / 检查更新 / 刷新 / 设置
   服务卡：启动 / 重启、打开网页、停止
   工作流卡：目录、数量与格式结论、打开文件夹
   环境卡：部署检查摘要（含底座版本升级）、查看并处理
@@ -24,10 +24,12 @@ from ui import branding
 import 运行时 as rt
 import 部署下载 as dw
 import 部署卡
+import 更新卡
 from controllers.jobs import JobRunner
 from controllers.service import ServiceController
 from controllers.deploy import DeployController
 from controllers.workflow import WorkflowController
+from controllers.update import UpdateController
 from ui_kit import (
     S, f,
     BG, CARD, CARD2, BORDER, TXT, TXT2,
@@ -38,7 +40,7 @@ from ui_kit import (
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.12.0"                                 # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.13.0"                                 # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -105,7 +107,7 @@ def _write_crash(kind, exc_type, exc, tb):
     rt.write_crash(_CRASH_LOG_PATH, kind, exc_type, exc, tb)
 
 
-class App(部署卡.部署卡):
+class App(更新卡.更新卡, 部署卡.部署卡):
     def __init__(self, root):
         self.root = root
         self._init_window()
@@ -155,6 +157,11 @@ class App(部署卡.部署卡):
             closing=lambda: self._closing,
         )
         self.workflow = WorkflowController(CONFIG)
+        self.update = UpdateController(
+            CONFIG, log=self.log, post=self.uiqueue.put, jobs=self.jobs,
+            closing=lambda: self._closing, app_version=APP_VER,
+            on_event=self._on_update_event)
+        self._init_update()
         self._settings_win = None
 
     def _notify(self, kind, title, msg):
@@ -185,6 +192,11 @@ class App(部署卡.部署卡):
         self._autosync_bundled_workflows()
         self._drain_log()
         self._probe_loop()
+        self.root.after(8000, self._auto_check_update)
+
+    def _auto_check_update(self):
+        if not self._closing:
+            self.update.check(manual=False)
 
     def _autosync_bundled_workflows(self):
         """启动时静默同步内置 UI 工作流（v1.10.2 根因修复）。
@@ -232,6 +244,7 @@ class App(部署卡.部署卡):
         right.pack(side="right")
         self.stat_lab = tk.Label(right, text="", bg=BG, fg=MUTED, font=f(8))
         self.stat_lab.pack(side="left", padx=(0, S(10)))
+        self._build_update_link(right)
         RButton(right, text="刷新", command=self._refresh_all, fill=CARD2, fg=TXT,
                 outer=BG, font=f(9), pady=4, minwidth=56).pack(side="left", padx=(0, S(6)))
         RButton(right, text="设置", command=self._open_settings_window, fill=CARD2, fg=TXT,
@@ -529,9 +542,16 @@ class App(部署卡.部署卡):
             if not messagebox.askyesno("部署还在跑",
                                        "安装/下载还没结束，退出会中断它。确定退出吗？"):
                 return
+        update = getattr(self, "update", None)
+        if update is not None and update.busy():
+            if not messagebox.askyesno("更新还在进行",
+                                       "下载/更新还没完成，退出会取消。确定退出吗？"):
+                return
 
         self._closing = True
         self.jobs.shutdown()                   # 先拒绝新任务，避免退出清理期间又派发后台工作
+        if update is not None:
+            update.shutdown()
         self.service.shutdown(close_service)   # 禁止再拉起；按选择终止自有服务
         if deploy_busy:
             self.deploy.shutdown()     # 登记表里的 PowerShell / curl 全部按进程树清理

@@ -2,6 +2,26 @@
 
 本文件记录本项目的版本变更。格式：版本号 + 日期 + 变更分类。
 
+## v1.13.0 · 2026-12-25
+
+**新增在线更新（app-releases schema 2）：顶栏检查 → 下载校验 → 退出替换 → 失败回滚。**
+
+### 在线更新
+- 新增 `在线更新.py`：解析 `Simiely/app-releases` 的 `video-launcher/latest.json`（schema 2），校验 HTTPS、应用标识、渠道、版本、`min_version`、`rollout`、`revoked`、`size`/`sha256`；支持 jsDelivr 清单兜底与国内 GitHub 下载镜像
+- 新增 `controllers/update.py`：`UpdateController` 负责检查、下载、校验与替换入口；检查/下载走 `JobRunner`，事件经 `post` 回主线程；退出时取消并拒绝新任务
+- 新增 `更新卡.py`：顶栏「检查更新」文字链接；静默检查发现新版后变蓝提示，手动检查展示更新说明/包大小确认框；下载时显示轻量进度弹窗并支持取消；成功后自动退出、替换单文件 exe 并重启，同时关闭本程序拉起的 ComfyUI 服务
+- 替换脚本：等待旧进程退出、互斥锁、独占打开 exe 确认释放（兼容单文件引导父进程）、旧 exe 备份、启动观察 1.5s、失败回滚；PowerShell 脚本 UTF-8 BOM + CRLF，使用 `CREATE_NO_WINDOW` 启动
+- 只替换 `ComfyUI启动器.exe`，保留 `启动器配置.json`、日志、工作流库与部署目录；下载前检查程序目录可写
+
+### 发版
+- `发版.py` 新增 `ComfyUI-Launcher-vA.B.C.zip`（仅含单文件 exe）与 schema 2 `latest.json` 生成，上传到仓库 Release 并回验 digest 后写入 `Simiely/app-releases` 的 `video-launcher/latest.json`
+- 新增 `--min-version`、`--notes` 与 `--manifest-only`（清单写入失败时的补救入口）；`--dry-run` 只生成 zip / 清单，不碰 GitHub
+- `LinkButton` 增加 `set_text` / `set_fg`，供顶栏更新状态切换
+
+### 验证
+- 单测新增：在线更新纯逻辑（版本、清单、安全解压、sha256/镜像、替换脚本、清单生成）、`UpdateController` 路由/取消/失败、发版清单与 app-releases 写入、退出更新确认
+- UI 冒烟新增：顶栏更新入口、进度弹窗打开/50% 进度/关闭；全量 unittest、pylint E、check_text、check_ps 与 exe 冒烟通过
+
 ## v1.12.0 · 2026-12-25
 
 **A+ 收口：部署模块解耦、后台任务可关闭、空闲探测降耗、UI 细节打磨。**

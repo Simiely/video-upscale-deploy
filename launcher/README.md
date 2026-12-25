@@ -78,7 +78,7 @@
 | 文件 | 说明 |
 |---|---|
 | `视频方案启动器.py` | 配置 + 界面装配（PyInstaller 入口；版本号常量 `APP_VER` 在这里；业务在 `controllers/`） |
-| `controllers/` | 后台控制器 `jobs`（任务去重）/ `service`（服务启停）/ `deploy`（部署检查与安装）/ `workflow`（工作流目录扫描与格式判断） |
+| `controllers/` | 后台控制器 `jobs`（任务去重）/ `service`（服务启停）/ `deploy`（部署检查与安装）/ `workflow`（工作流目录扫描与格式判断）/ `update`（在线更新检查、下载与替换入口） |
 | `state.py` | **v1.7.0 新增**：共享运行状态与纯函数（`ServiceState` / `parse_probe`），不 import tkinter |
 | `ui/` | **v1.7.0 拆包**：`containers` / `controls` / `data` / `dialogs` / `theme` / `widgets/`（深色自绘控件、设计令牌、日志与滚动容器）；v1.12.0 移除 `base.py`，新增可聚焦文字链接 `LinkButton` |
 | `ui_kit.py` | **兼容门面**：只从 `ui/` 再导出旧名字，旧调用点不用改（**不 import 业务代码**） |
@@ -87,10 +87,12 @@
 | `部署资源.py` | **v1.12.0 拆出**：部署清单探测（22 项）、工作流库与自动同步、部署根解析；`部署下载.py` 保留兼容门面 re-export |
 | `部署下载.py` | **v1.5.0 切出**：下载与安装 —— 分段下载（ModelScope 优先 + 8 段并行 + sha256）、GitHub 镜像回退、ffmpeg 内置安装、磁盘预检；**代理按源分治**（ModelScope 直连，hf-mirror / GitHub 走代理） |
 | `部署卡.py` | **v1.5.0 切出**：App 的「环境」卡 mixin（摘要 / 明细弹窗 / 一键装 / 恢复 / 项内进度），由 `DeployController` 驱动 |
+| `在线更新.py` | **v1.13.0 新增**：app-releases schema 2 清单解析、版本/`min_version`/`rollout`/`revoked` 校验、下载校验、安全解压、替换脚本与清单生成（纯逻辑，不依赖 tkinter） |
+| `更新卡.py` | **v1.13.0 新增**：App 的在线更新 mixin（顶栏入口、确认/进度弹窗、退出并替换重启），由 `UpdateController` 驱动 |
 | `assets/` | **v1.7.0 新增**：应用图标（`launcher-icon.svg` / `launcher.png` / `launcher.ico`，16–256 七档） |
 | `verify_deploy.py` | 部署清单自检：逻辑断言（假环境）+ `--real` 真机盘点 + `--remote` 远端对账，**不参与打包** |
 | `tests/` | **v1.6.0 起**：纯函数 / 控制器 / 分层用例（unittest，不依赖 tkinter）；`tests/manual/` 是真开窗口的冒烟与控件画廊 |
-| `发版.py` | **v1.6.0**：一条命令发版（`--version` 仓库版本、`--launcher` 启动器 `APP_VER`）→ 用例/打包 + 整包 zip + tag + Release + 资产；`--dry-run` 可干跑（约定见 [docs/发版与版本.md](../docs/发版与版本.md)） |
+| `发版.py` | **v1.6.0**：一条命令发版（`--version` 仓库版本、`--launcher` 启动器 `APP_VER`）→ 用例/打包 + 整包 zip + 启动器更新 zip / `latest.json` + tag + Release + 资产 + `app-releases` 清单；`--dry-run` 可干跑、`--manifest-only` 可补发清单（约定见 [docs/发版与版本.md](../docs/发版与版本.md)） |
 
 > v1.7.0 的结构：`运行时.py` → `运行时/` 包、`ui_kit.py` → `ui/` 包（`ui_kit.py` 留兼容门面）、`服务面板.py` → `controllers/service.py`。三个包都不反向 import 业务装配代码。版本号仍在主文件的 `APP_VER`。
 
@@ -152,6 +154,7 @@
 ## 界面布局（v1.9.0 单页）
 
 - **从上到下**：顶栏 → 服务卡 → 工作流卡 + 环境卡（左右等宽）→ 运行日志
+- **顶栏**：标题、服务状态、`检查更新`（发现新版时变为蓝色 `发现新版本 vX.Y.Z`）、`刷新`、`设置`
 - **服务卡**：状态、地址、三个动作按钮（启动 / 重启、打开网页、停止服务）一行等大
 - **工作流卡**：目录、份数与格式结论、打开工作流文件夹、刷新
 - **环境卡**：22 项部署检查摘要、待处理项、查看并处理、刷新

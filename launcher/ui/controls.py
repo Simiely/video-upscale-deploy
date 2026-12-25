@@ -117,6 +117,13 @@ class LinkButton(tk.Button):
         self.bind("<Enter>", lambda _e: self.configure(fg=self._hover))
         self.bind("<Leave>", lambda _e: self.configure(fg=self._fg))
 
+    def set_text(self, text):
+        self.configure(text=text)
+
+    def set_fg(self, fg, hover=None):
+        self._fg, self._hover = fg, hover or fg
+        self.configure(fg=fg, activeforeground=self._hover)
+
 
 class ProgressBar(tk.Canvas):
     """细长直角进度条。"""

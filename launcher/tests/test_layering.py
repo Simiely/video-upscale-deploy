@@ -25,7 +25,7 @@ sys.path.insert(0, LAUNCHER)
 FORBIDDEN_IO = {"subprocess", "urllib", "http", "socket"}
 FORBIDDEN_BIZ = {
     "运行时", "部署下载", "部署资源", "部署清单", "部署卡", "ui_kit",
-    "视频方案启动器", "controllers", "services",
+    "视频方案启动器", "controllers", "services", "在线更新", "更新卡",
 }
 
 
@@ -148,6 +148,16 @@ class TestControllerLayer(unittest.TestCase):
                     problems.append("%s:%d import %s" % (
                         os.path.relpath(path, LAUNCHER), line, name))
         self.assertFalse(problems, "controllers/ 不得依赖视图层：\n" + "\n".join(problems))
+
+
+class TestUpdateCoreBoundary(unittest.TestCase):
+    def test_在线更新不依赖界面与业务(self):
+        path = os.path.join(LAUNCHER, "在线更新.py")
+        banned = {"tkinter", "ui", "ui_kit", "controllers", "视频方案启动器",
+                  "部署卡", "部署下载", "部署资源", "运行时"}
+        bad = ["import %s" % name for name, _line in _imports(path)
+               if _root(name) in banned]
+        self.assertFalse(bad, "在线更新.py 必须保持纯逻辑：" + ", ".join(bad))
 
 
 class TestDeployCardBoundary(unittest.TestCase):

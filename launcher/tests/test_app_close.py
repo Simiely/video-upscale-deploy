@@ -41,6 +41,19 @@ class FakeJobs:
         self.events.append(("jobs_shutdown",))
 
 
+class FakeUpdate:
+    def __init__(self, busy, events):
+        self._busy = busy
+        self.events = events
+
+    def busy(self):
+        self.events.append(("update_busy",))
+        return self._busy
+
+    def shutdown(self):
+        self.events.append(("update_shutdown",))
+
+
 class FakeLogFile:
     def __init__(self, events):
         self.events = events
@@ -109,6 +122,29 @@ class TestAppClose(unittest.TestCase):
         self.assertEqual(events, [
             ("deploy_busy",),
             ("jobs_shutdown",),
+            ("service_shutdown", False),
+            ("log_close",),
+            ("destroy",),
+        ])
+
+    def test_更新下载中退出需确认并关闭控制器(self):
+        app, events = make_app(own=False, deploy_busy=False)
+        app.update = FakeUpdate(True, events)
+        with mock.patch.object(main_mod.messagebox, "askyesno", return_value=False) as ask:
+            app.on_close()
+        self.assertEqual(ask.call_args[0][0], "更新还在进行")
+        self.assertFalse(app._closing)
+        self.assertEqual(events, [("deploy_busy",), ("update_busy",)])
+
+        app2, events2 = make_app(own=False, deploy_busy=False)
+        app2.update = FakeUpdate(True, events2)
+        with mock.patch.object(main_mod.messagebox, "askyesno", return_value=True):
+            app2.on_close()
+        self.assertEqual(events2, [
+            ("deploy_busy",),
+            ("update_busy",),
+            ("jobs_shutdown",),
+            ("update_shutdown",),
             ("service_shutdown", False),
             ("log_close",),
             ("destroy",),

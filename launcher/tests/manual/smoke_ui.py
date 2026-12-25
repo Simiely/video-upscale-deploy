@@ -131,6 +131,19 @@ def main():
     app._deploy_win.destroy()
     app._deploy_win = None
 
+    check(app.update_link is not None and app.update_link.cget("text") == "检查更新",
+          "顶栏在线更新入口存在")
+    app._on_update_event("downloading", {"version": "9.9.9", "size": 13000000})
+    root.update_idletasks()
+    check(app._update_win is not None and app._update_win.winfo_exists(),
+          "更新下载进度弹窗能打开")
+    app._on_update_event("progress", {"downloaded": 6500000, "total": 13000000})
+    root.update_idletasks()
+    check("50%" in app._update_pct.cget("text"), "更新进度显示 50%")
+    app._on_update_event("cancelled", {})
+    root.update_idletasks()
+    check(app._update_win is None, "更新弹窗能正常关闭")
+
     # 5) 体积口径（1 GB = 10⁹）
     check(v.rt.human_size(20970379616) == "20.97 GB", "human_size 口径正确（20.97 GB）")
 

@@ -6,6 +6,17 @@
 
 ---
 
+## v1.17.0 · 2026-12-25
+
+**发版快照（仓库 v1.17.0 / 启动器 v1.13.0）。** 启动器新增在线更新：接入 `Simiely/app-releases` schema 2 清单，支持顶栏检查、静默提示、下载进度/取消、sha256 校验与退出替换/回滚。
+
+- **在线更新客户端**：新增 `launcher/在线更新.py`、`launcher/controllers/update.py`、`launcher/更新卡.py`；顶栏增加「检查更新」，发现新版后显示「发现新版本 vX.Y.Z」，下载前确认、下载中可取消；只替换 `ComfyUI启动器.exe`，保留配置、日志、工作流与部署目录；替换失败自动回滚。
+- **发布链路**：`launcher/发版.py` 增加启动器专用更新包 `ComfyUI-Launcher-vA.B.C.zip`（仅含 exe）与 `latest.json`（schema 2，`app=video-launcher`，含 `min_version`、size、sha256、国内镜像），资产回验后写入 `Simiely/app-releases/video-launcher/latest.json`；提供 `--manifest-only` 补救入口。
+- **兼容与安全**：HTTPS 强制、应用标识/渠道校验、`min_version`/`rollout`/`revoked` 处理、zip-slip 与解压上限防护、单文件 exe 替换兼容引导父进程、验收失败回滚。
+- **验证**：启动器单测 198 个、VEHelper 20 个用例、`pylint --enable=E` 10.00/10、`check_text` / `check_ps`、UI 冒烟（含更新入口与进度弹窗）与 exe 冒烟通过；最终以更高测试版本 v1.13.1 在隔离目录做端到端升级演练。
+
+---
+
 ## v1.16.0 · 2026-12-25
 
 **发版快照（仓库 v1.16.0 / 启动器 v1.12.0）。** 启动器 P0 稳定性修复 + A+ 收口：深色极简原生 Tk 单页、部署模块解耦、控制器路由、后台任务可关闭、空闲探测降耗、UI 细节与发布闭环。
