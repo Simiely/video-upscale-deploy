@@ -2,6 +2,20 @@
 
 本文件记录本项目的版本变更。格式：版本号 + 日期 + 变更分类。
 
+## v1.10.1 · 2026-12-25
+
+**修复点击「升级」时 GitHub 443 连接超时导致底座升级中断。**
+
+### 修复
+- `common.ps1`：新增 `Get-GitUrlCandidates`（GitHub 直连 → `ghproxy.net` → `gh-proxy.com`）
+  - `Update-GitRepo`：直连 fetch 失败自动换镜像；用显式 refspec 拉全部分支与 tag，任意锁 commit 都能 checkout；`-Latest` 的 `ls-remote` 也用成功的那个 URL
+  - `Install-ComfyNode` 与 `00-ComfyUI底座/安装ComfyUI.ps1` 的首次 clone 同样支持镜像回退；克隆成功后 origin 仍写回 GitHub 规范地址
+- 日志中的 `fatal: unable to access 'https://github.com/...': Failed to connect ... after 21070 ms` 是本次报错原因；ComfyUI 仓库仍停在 v0.47.3，无半截改动
+
+### 验证
+- 临时空仓库实测 `Update-GitRepo` 拉取 kandinsky-image-sr 并正确 checkout 到 `f811922`（分支/tag 全部就位）
+- 122 个 unittest、`check_ps.ps1`、Windows PowerShell 5.1 解析、`check_text.py`、`repo-kit` 通过；exe 已重打包为 v1.10.1 并冒烟开窗
+
 ## v1.10.0 · 2026-12-25
 
 **环境卡支持「底座升级」与图片模型部署：点启动器就能把 ComfyUI 从 v0.47.3 升到 v0.50.0，并装 Kandinsky / Z-Image。**

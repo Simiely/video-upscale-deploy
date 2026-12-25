@@ -151,20 +151,49 @@ function Test-GitDirty {
   return [bool]("$s".Trim())
 }
 
+function Get-GitUrlCandidates {
+  <#
+    作用：给 GitHub 仓库地址生成「直连 → 国内镜像」候选列表（v1.10.1）。
+          本机实测 github.com 会间歇性 443 超时；ghproxy.net / gh-proxy.com 可直连。
+          非 github.com 的地址原样返回。
+  #>
+  param([Parameter(Mandatory = $true)][string]$Url)
+  $list = @($Url)
+  if ($Url -match '^https?://github\.com/([^/]+/[^/]+?)(?:\.git)?/?$') {
+    $slug = $Matches[1]
+    foreach ($prefix in @('https://ghproxy.net/https://github.com/', 'https://gh-proxy.com/https://github.com/')) {
+      $list += ($prefix + $slug + '.git')
+    }
+  }
+  return $list
+}
+
 function Update-GitRepo {
   <#
     作用：把已有 git 目录更新到远端 HEAD（或指定 commit）。
           只在工作区干净时执行；有未提交改动直接拒绝，绝不覆盖用户改动。
+          直连 GitHub 失败时自动改用 ghproxy.net / gh-proxy.com 拉取（v1.10.1）。
   #>
   param([Parameter(Mandatory = $true)][string]$Path, [string]$Target = '')
   if (-not (Test-Path (Join-Path $Path '.git'))) { throw "不是 git 目录：$Path" }
   if (Test-GitDirty -Path $Path) {
     throw "$Path 有未提交改动，拒绝自动更新。请先提交/还原，或手动处理后再试。"
   }
-  & git -C $Path fetch --tags --prune origin
-  if ($LASTEXITCODE -ne 0) { throw "git fetch 失败：$Path" }
+  $origin = (& git -C $Path remote get-url origin 2>$null)
+  if ($origin) { $origin = "$origin".Trim() } else { $origin = '' }
+  if (-not $origin) { throw "无法读取 git 远端：$Path" }
+  $doneUrl = ''
+  foreach ($u in (Get-GitUrlCandidates -Url $origin)) {
+    # 显式 refspec：即使走镜像 URL（不是已命名 remote）也把全部分支和 tag 拉进本地对象库，
+    # 这样任意锁定 commit 都能 checkout（只 fetch HEAD 的话，旧 commit 可能拿不到）。
+    & git -C $Path fetch $u '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*' --prune 2>$null
+    if ($LASTEXITCODE -eq 0) { $doneUrl = $u; break }
+    Write-Note "git fetch 失败：$u"
+  }
+  if (-not $doneUrl) { throw "git fetch 失败：$Path（直连 GitHub 与 ghproxy 镜像都不可用，请检查网络/代理）" }
+  if ($doneUrl -ne $origin) { Write-Detail "已通过镜像拉取：$doneUrl" }
   if (-not $Target) {
-    $line = & git -C $Path ls-remote origin HEAD 2>$null
+    $line = & git -C $Path ls-remote $doneUrl HEAD 2>$null
     if ($LASTEXITCODE -eq 0 -and $line) { $Target = ("$line".Split("`t")[0]).Trim() }
   }
   if (-not $Target) { throw "无法确定 $Path 要更新到哪个版本" }
@@ -451,8 +480,17 @@ function Install-ComfyNode {
       Write-Done "$DirName 已存在（$have，锁 $want），保留当前版本；加 -Latest 可更新"
     }
   } else {
-    & git clone $RepoUrl $target
-    if ($LASTEXITCODE -ne 0) { throw "克隆 $RepoUrl 失败，请检查网络（必要时给 git 配代理）" }
+    $cloned = $false
+    foreach ($u in (Get-GitUrlCandidates -Url $RepoUrl)) {
+      if (Test-Path $target) { Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue }
+      & git clone $u $target
+      if ($LASTEXITCODE -eq 0) { $cloned = $true; break }
+      Write-Note "克隆失败：$u"
+    }
+    if (-not $cloned) { throw "克隆 $RepoUrl 失败（直连与 ghproxy 镜像都不可用），请检查网络/代理" }
+    Write-Detail "已克隆来源：$u"
+    # 即使本次走镜像克隆，origin 也固定回 GitHub 规范地址；以后 fetch 仍由 Update-GitRepo 自动回退镜像。
+    & git -C $target remote set-url origin $RepoUrl 2>$null
     if ($Commit -and -not $Latest) {
       & git -C $target checkout --detach $Commit 2>$null
       if ($LASTEXITCODE -ne 0) { throw "$DirName 切换到锁定版本 $Commit 失败" }

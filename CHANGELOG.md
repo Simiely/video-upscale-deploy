@@ -4,6 +4,15 @@
 
 ---
 
+## 仓库 · 2026-12-25 · 启动器 v1.10.1：修复底座升级时 GitHub 直连超时
+
+- **现象**：启动器点「升级」后在 `[2/6] 拉取 ComfyUI 源码` 报错
+  `fatal: unable to access 'https://github.com/comfyanonymous/ComfyUI.git/': Failed to connect to github.com:443 after 21070 ms`，ComfyUI 仍停在 v0.47.3，工作区未变
+- **修复**：`common.ps1` 新增 `Get-GitUrlCandidates`，`Update-GitRepo`、`Install-ComfyNode` 首次 clone 与 `安装ComfyUI.ps1` 首次 clone
+  均按 `github.com → ghproxy.net → gh-proxy.com` 依次尝试；镜像克隆后 origin 仍回写 GitHub 规范地址；
+  `Update-GitRepo` 用显式 refspec 拉全部分支 + tag，任意锁定 commit 都能 checkout
+- **验证**：临时空仓库实测 `Update-GitRepo` 拉到 `kandinsky-image-sr` 并 checkout `f811922`；启动器 v1.10.1 exe 已重打包并冒烟开窗
+
 ## 仓库 · 2026-12-25 · 启动器 v1.10.0：底座升级 + 图片超分 / 图片生成接入
 
 - **ComfyUI 底座**：锁版本 `v0.47.3` → **`v0.50.0`**（`908b255d`；合入 Kandinsky ImageSR 2.0 原生节点 PR #18511）

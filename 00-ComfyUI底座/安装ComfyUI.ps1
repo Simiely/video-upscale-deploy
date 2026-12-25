@@ -69,8 +69,15 @@ if (Test-Path (Join-Path $COMFY_DIR 'main.py')) {
     }
   }
 } else {
-  & git clone https://github.com/comfyanonymous/ComfyUI.git $COMFY_DIR
-  if ($LASTEXITCODE -ne 0) { throw '克隆 ComfyUI 失败，请检查网络（必要时配置代理）' }
+  $comfyCloned = $false
+  foreach ($u in (Get-GitUrlCandidates -Url 'https://github.com/comfyanonymous/ComfyUI.git')) {
+    if (Test-Path $COMFY_DIR) { Remove-Item $COMFY_DIR -Recurse -Force -ErrorAction SilentlyContinue }
+    & git clone $u $COMFY_DIR
+    if ($LASTEXITCODE -eq 0) { $comfyCloned = $true; break }
+    Write-Note "克隆失败：$u"
+  }
+  if (-not $comfyCloned) { throw '克隆 ComfyUI 失败（直连与 ghproxy 镜像都不可用），请检查网络/代理' }
+  & git -C $COMFY_DIR remote set-url origin 'https://github.com/comfyanonymous/ComfyUI.git' 2>$null
   if ($comfyPin -and -not $Latest) {
     & git -C $COMFY_DIR checkout --detach $comfyPin.commit 2>$null
     if ($LASTEXITCODE -ne 0) { throw "ComfyUI 切换到锁定版本 $($comfyPin.commit) 失败" }
