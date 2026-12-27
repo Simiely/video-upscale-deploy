@@ -71,6 +71,12 @@ def main():
           "部署卡方法齐全（_deploy_action / _set_deploy_row）")
     check(isinstance(app, v.部署卡.部署卡), "App 实例是 部署卡 mixin 的实例")
     check(not hasattr(v.部署卡, "CONFIG"), "部署卡不依赖全局 CONFIG 注入")
+    pbtns = getattr(app, "_profile_btns", {})
+    check(set(pbtns) == {"12g", "16g"}, "顶栏显存档 12G / 16G 两个按钮存在")
+    check(all(b.winfo_width() >= b._w0 for b in pbtns.values()),
+          "显存档按钮实际宽 ≥ 需求宽（无文字裁切）")
+    check(v.CONFIG.get("vram_profile") in ("12g", "16g"),
+          "显存档位已解析：%s" % v.CONFIG.get("vram_profile"))
 
     # 2) 部署卡真的刷出了清单全部条目
     rows = app.deploy.inventory()

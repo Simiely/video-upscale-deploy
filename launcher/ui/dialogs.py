@@ -98,3 +98,44 @@ def ask_text(parent, title, value="", *, hint="", browse=None):
     parent.wait_window(top)            # 等它关；期间 Tk 继续跑事件循环，root.after 心跳不受影响
     return got["v"]
 
+def ask_choice(parent, title, message, options):
+    """模态选择弹窗：options = [(key, 按钮文字, 是否主按钮)]，从左到右排。
+
+    取消/关窗返回 None；点按钮返回对应 key。用于显存档位确认这类二选一场景。
+    """
+    top = tk.Toplevel(parent)
+    top.title(title)
+    top.configure(bg=CARD)
+    top.resizable(False, False)
+
+    box = tk.Frame(top, bg=CARD)
+    box.pack(fill="both", expand=True, padx=S(18), pady=S(16))
+    tk.Label(box, text=title, bg=CARD, fg=TXT, font=f(10, True), anchor="w").pack(fill="x")
+    tk.Label(box, text=message, bg=CARD, fg=TXT2, font=f(9), anchor="w", justify="left",
+             wraplength=S(420)).pack(fill="x", pady=(S(8), S(14)))
+
+    got = {"key": None}
+
+    def _pick(key):
+        got["key"] = key
+        top.destroy()
+
+    btns = tk.Frame(box, bg=CARD)
+    btns.pack(fill="x")
+    for idx, (key, text, primary) in enumerate(options):
+        RButton(
+            btns, text=text, command=lambda k=key: _pick(k),
+            fill=BLUE if primary else CARD2,
+            fg=DARKTX if primary else TXT,
+            border=None if primary else BORDER,
+            outer=CARD, font=f(9, True) if primary else f(9),
+            pady=7, stretch=True,
+        ).pack(side="left", fill="x", expand=True, padx=(0 if idx == 0 else S(8), 0))
+
+    top.bind("<Escape>", lambda e: top.destroy())
+    top.protocol("WM_DELETE_WINDOW", top.destroy)
+    center_on_parent(top, parent.winfo_toplevel())
+    top.grab_set()
+    parent.wait_window(top)
+    return got["key"]
+

@@ -12,7 +12,7 @@
 | **部署包** | 根目录 `00-ComfyUI底座/` ~ `06-Wan2.2/` | **装环境**：底座、视频超分/修复、Wan 2.2 节点、图片模型、ffmpeg 体检，全是 PowerShell |
 | **图形启动器** | [`launcher/`](launcher/) | **日常用**：一个窗口管住启动服务、打开工作流目录、部署自检与升级、实时看日志 |
 | **视觉增强启动器** | [`04-VisualEnhancer/`](04-VisualEnhancer/) | **方案四**：下载 / 安装 / 启动 Merserk Visual Enhancer（非 ComfyUI） |
-| **图片 / 视频生成方案** | 启动器「环境 → 查看并处理」 | **图片超分 / 生成与 Wan 2.2 视频生成**（v1.19.0）：Kandinsky ImageSR Flash/4B、Z-Image Turbo、Wan 2.2 5B / A14B，节点、权重、工作流都走启动器 |
+| **图片 / 视频生成方案** | 启动器「环境 → 查看并处理」 | **图片超分 / 生成与视频生成**（v1.20.0）：Kandinsky ImageSR Flash/4B、Z-Image Turbo、Wan 2.2 5B / A14B、LTX-2.5（12G/16G 档位，权重需手动放置），节点、权重、工作流都走启动器 |
 
 > **v1.9.0 起两个仓库合并**：原先独立的 [`video-launcher`](https://github.com/Simiely/video-launcher) 仓库整体并入本仓库的 [`launcher/`](launcher/)。
 > 从此工作流改名、路径调整只需改一处，不再需要两个仓库来回同步。
@@ -118,6 +118,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 |---|---|---|
 | [launcher/README.md](launcher/README.md) | 使用者 | 图形启动器：界面说明、改设置、启动自检、打包（含 tkinter 打包坑） |
 | [04-VisualEnhancer/README.md](04-VisualEnhancer/README.md) | 使用者 | 方案四：VEHelper 用法、下载/续传链路、模型限制、打包与测试 |
+| [docs/LTX-2.5-使用指南.md](docs/LTX-2.5-使用指南.md) | 使用者 | 方案七：LTX-2.5 gated 权重手动放置、12G/16G 档位与运行注意 |
 | [workflows/README.md](workflows/README.md) | 使用者 | 图形界面工作流：拖入即用、两个 FlashVSR 版本的区别、图片超分/生成工作流、参数速查、实测性能 |
 | [docs/使用指南.md](docs/使用指南.md) | 命令行用户 | 执行顺序、每个步骤的作用、全部参数说明、显卡分配、图形界面连线表、常见问题、修订记录（图形启动器见 [launcher/README.md](launcher/README.md)） |
 | [docs/目录结构.md](docs/目录结构.md) | 使用者 / 开发者 | 逐文件注释的完整目录树 |
@@ -130,8 +131,6 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 | [AGENTS.md](AGENTS.md) | AI / 未来的你 | 技术栈精确版本、关键坑、约定、常用命令 |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 开发者 | 项目概览、架构索引、关键问题索引（一坑一篇） |
 | [CHANGELOG.md](CHANGELOG.md) · [docs/发版与版本.md](docs/发版与版本.md) | 所有人 / 维护者 | 版本变更记录；两条版本线、发版定号与唯一入口 |
-
----
 
 ## 参考来源
 

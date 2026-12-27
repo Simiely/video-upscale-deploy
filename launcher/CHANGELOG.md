@@ -2,6 +2,23 @@
 
 本文件记录本项目的版本变更。格式：版本号 + 日期 + 变更分类。
 
+## v1.16.0 · 2026-12-27
+
+**新增显存档位（12G / 16G）与 LTX-2.5 视频生成接入。**
+
+### 新增
+- `运行时/显存.py`：`normalize_profile` / `detect_vram_gb` / `resolve_profile` / `profile_matches_gpu` / `workflow_profile_dest` 等纯函数；`nvidia-smi` 探测失败回退 12g
+- 顶栏「显存档 12G / 16G」直切：写回 `启动器配置.json` 的 `vram_profile` 与 `vram_profile_hw`，触发工作流按档位同步；配置来自另一台机器且与本机显存不符时启动弹一次选择
+- `部署清单.py`：`ltx25` 组 4 项（扩散模型 / 文本编码器 / 视频+音频 VAE / 潜变量上采样），`manual=True` 只做本地检查；部署清单 30 项 / 10 组 → 34 项 / 11 组
+- `部署资源.py`：`MODEL_FOLDERS` 增加 `LTX-2.5`，`LTX*` 工作流归入该文件夹；带 `12G/` `16G/` 的内置工作流只同步当前档位并剥掉档位目录
+- `workflows/LTX-2.5/{12G,16G}/`：T2V / I2V / FLF2V 共 6 份官方模板派生 UI 工作流
+- `ui/dialogs.py`：新增通用 `ask_choice` 模态选择弹窗
+
+### 验证
+- 启动器单测 210 个（新增 `tests/test_vram_profile.py` 11 个）；pylint E 级 10.00/10；`check_text` / `check_ps` 通过
+- UI 冒烟 34 项清单与全部既有断言通过；端到端脚本验证 12G↔16G 切换会更新目标工作流且不产生两套文件
+- LTX-2.5 权重未下载（gated，需手动），未做 12G/16G 实机出片
+
 ## v1.15.0 · 2026-12-27
 
 **新增 Wan 2.2 本地视频生成部署与工作流支持。**

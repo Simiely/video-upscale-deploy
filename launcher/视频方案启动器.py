@@ -21,7 +21,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 import ui_kit
-from ui import branding
+from ui import branding, dialogs
 import 运行时 as rt
 import 部署下载 as dw
 import 部署卡
@@ -41,7 +41,7 @@ from ui_kit import (
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.15.0"                                 # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.16.0"                                 # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -51,6 +51,7 @@ CONFIG = {
     "input_dir":    r"E:\VideoUpscale\input",
     "output_dir":   r"E:\VideoUpscale\output",
     "comfy_url":    "http://127.0.0.1:8188",
+    "vram_profile": "auto",                          # 12G / 16G / auto（按 nvidia-smi 自动识别）
     "log_dir":      os.path.join(APP_DIR, "logs"),   # 日志落盘目录（开关见 log_to_file）
     "log_to_file":  True,                            # 默认落盘（v1.6.2 起）；启动器配置.json 可改 false
 }
@@ -164,6 +165,117 @@ class App(更新卡.更新卡, 部署卡.部署卡):
             on_event=self._on_update_event)
         self._init_update()
         self._settings_win = None
+        self._init_vram_state()
+
+    def _init_vram_state(self):
+        """解析显存档位：配置显式指定 > nvidia-smi 自动识别 > 默认 12G。
+
+        必须在构建界面和同步内置工作流之前完成，工作流同步会按档位挑选 12G/16G 预设。
+        """
+        raw = CONFIG.get("vram_profile")
+        self._gpu_total_gb = rt.detect_vram_gb()
+        profile, source = rt.resolve_profile(raw, self._gpu_total_gb)
+        CONFIG["vram_profile"] = profile
+        self._vram_source = source
+        self._vram_was_explicit = bool(rt.normalize_profile(raw))
+        self._vram_hw = rt.normalize_profile(CONFIG.get("vram_profile_hw"))
+
+    @staticmethod
+    def _profile_summary(profile):
+        return ("0.5MP + conv 视频 VAE" if rt.normalize_profile(profile) == "12g"
+                else "0.9MP + bf16 视频 VAE")
+
+    def _log_vram_profile(self):
+        profile = rt.profile_of_cfg(CONFIG)
+        label = rt.profile_label(profile)
+        gbt = rt.gpu_text(self._gpu_total_gb)
+        if self._vram_source == "auto":
+            why = "自动识别本机 %s 显存" % gbt
+        elif self._vram_source == "config":
+            why = "配置指定" + ("（本机 %s 显存）" % gbt if gbt else "")
+        else:
+            why = "未检测到 NVIDIA 显卡，使用默认档"
+        self.log("[显存] 当前档位 %s（%s）· LTX-2.5 预设：%s"
+                 % (label, why, self._profile_summary(profile)), "hi")
+
+    def _maybe_ask_vram_switch(self):
+        """配置里存的是另一台机器选的档位、与本机显存不一致时，启动时问一次。"""
+        gb = self._gpu_total_gb
+        if not self._vram_was_explicit or gb is None:
+            return
+        current = rt.profile_of_cfg(CONFIG)
+        detected = rt.profile_for_vram(gb)
+        if rt.profile_matches_gpu(current, gb) or self._vram_hw == detected:
+            return
+        cur_lab, det_lab = rt.profile_label(current), rt.profile_label(detected)
+        msg = ("检测到本机显存 %s，更适合 %s 档；当前配置是 %s 档。\n\n"
+               "切换后会改用 %s 档的 LTX-2.5 工作流预设，并写回启动器配置.json。"
+               % (rt.gpu_text(gb), det_lab, cur_lab, det_lab))
+        pick = dialogs.ask_choice(
+            self.root, "显存档位", msg,
+            [("keep", "保持 %s 档" % cur_lab, False),
+             (detected, "切换到 %s 档" % det_lab, True)])
+        if pick == detected:
+            self._set_vram_profile(detected, sync=False)
+        elif pick == "keep":
+            self._vram_hw = detected
+            rt.save_config(_cfg_path, {"vram_profile_hw": detected})
+            self.log("[显存] 已按配置保持 %s 档（本机检测为 %s 显存）"
+                     % (cur_lab, rt.gpu_text(gb)), "dim")
+
+    def _refresh_profile_buttons(self):
+        active = rt.profile_of_cfg(CONFIG)
+        for p, btn in getattr(self, "_profile_btns", {}).items():
+            if p == active:
+                btn.set_fill(BLUE, fg=DARKTX, border=BLUE)
+            else:
+                btn.set_fill(CARD2, fg=TXT2, border=BORDER)
+
+    def _on_profile_clicked(self, profile):
+        if rt.normalize_profile(profile) == rt.profile_of_cfg(CONFIG):
+            return
+        if self.deploy.busy():
+            messagebox.showwarning("部署进行中", "安装/下载任务还没结束，完成后再切换显存档位。")
+            return
+        self._set_vram_profile(profile, sync=True)
+
+    def _set_vram_profile(self, profile, *, sync):
+        """切换显存档位：写回配置、刷新顶栏按钮，并按需同步对应工作流预设。"""
+        profile = rt.normalize_profile(profile) or rt.DEFAULT_PROFILE
+        old = rt.profile_of_cfg(CONFIG)
+        CONFIG["vram_profile"] = profile
+        self._refresh_profile_buttons()
+        updates = {"vram_profile": profile}
+        if self._gpu_total_gb is not None:
+            self._vram_hw = rt.profile_for_vram(self._gpu_total_gb)
+            updates["vram_profile_hw"] = self._vram_hw
+        err = rt.save_config(_cfg_path, updates)
+        if err:
+            self.log("[显存] 档位写入配置失败（本次运行仍生效）：%s" % err, "warn")
+        if old == profile:
+            return
+        self._vram_source = "config"
+        self._vram_was_explicit = True
+        label = rt.profile_label(profile)
+        self.log("[显存] 已切换为 %s 档 · LTX-2.5 预设：%s"
+                 % (label, self._profile_summary(profile)), "hi")
+        if sync:
+            try:
+                added, updated, msg = self.deploy.sync_workflows()
+                parts = []
+                if added:
+                    parts.append("新增 %d 份" % added)
+                if updated:
+                    parts.append("更新 %d 份" % updated)
+                if parts:
+                    self.log("[工作流] 已按 %s 档切换：%s（%s）"
+                             % (label, "，".join(parts), msg), "ok")
+            except Exception as exc:      # 同步失败不影响档位选择，只提示
+                self.log("[工作流] 按 %s 档同步失败：%s" % (label, exc), "warn")
+            self._refresh_workflows()
+            self._refresh_deploy()
+            if self.service.state.alive:
+                self.log("[显存] 工作流文件已切换；在 ComfyUI 页面刷新工作流列表即可生效", "dim")
 
     def _notify(self, kind, title, msg):
         """控制器只说要弹什么，弹窗方式留在 UI 层。"""
@@ -190,6 +302,8 @@ class App(更新卡.更新卡, 部署卡.部署卡):
             self.log("[日志] 落盘失败，已降级为不落盘：%s" % self.logfile.degraded, "warn")
 
     def _bootstrap(self):
+        self._maybe_ask_vram_switch()
+        self._log_vram_profile()
         self._autosync_bundled_workflows()
         self._drain_log()
         self._probe_loop()
@@ -244,6 +358,17 @@ class App(更新卡.更新卡, 部署卡.部署卡):
         tk.Label(bar, text="ComfyUI 启动器", bg=BG, fg=TXT, font=f(10, True)).pack(side="left")
         right = tk.Frame(bar, bg=BG)
         right.pack(side="right")
+        prof = tk.Frame(right, bg=BG)
+        prof.pack(side="left", padx=(0, S(10)))
+        tk.Label(prof, text="显存档", bg=BG, fg=MUTED, font=f(8)).pack(side="left", padx=(0, S(4)))
+        self._profile_btns = {}
+        for key in rt.PROFILES:
+            btn = RButton(prof, text=rt.profile_label(key),
+                          command=lambda k=key: self._on_profile_clicked(k),
+                          fill=CARD2, fg=TXT2, outer=BG, font=f(8), pady=3, minwidth=38)
+            btn.pack(side="left", padx=(0, S(4)))
+            self._profile_btns[key] = btn
+        self._refresh_profile_buttons()
         self.stat_lab = tk.Label(right, text="", bg=BG, fg=MUTED, font=f(8))
         self.stat_lab.pack(side="left", padx=(0, S(10)))
         self._build_update_link(right)
@@ -544,9 +669,13 @@ class App(更新卡.更新卡, 部署卡.部署卡):
             self.svc_pill.configure(text="启动中…", fg=AMBER)
         else:
             self.svc_pill.configure(text="未运行", fg=MUTED)
-        self.stat_lab.configure(
-            text=("v%s · %s" % (st.version, st.gpu)) if alive and st.gpu
-            else (st.gpu if st.gpu else ""))
+        parts = []
+        if alive and st.version:
+            parts.append("v%s" % st.version)
+        if st.gpu:
+            parts.append(st.gpu)
+        parts.append(rt.profile_label(CONFIG.get("vram_profile")) + "档")
+        self.stat_lab.configure(text=" · ".join(parts))
         if starting:
             self.btn_primary.set_text("启动中…")
             self.btn_primary.set_state("disabled")

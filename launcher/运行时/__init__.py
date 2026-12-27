@@ -31,6 +31,12 @@ from 运行时.配置 import (CONFIG_FIELDS, PS_VARS, STARTUP_PROBES,
                      save_config, startup_lines)
 # ---- 环境
 from 运行时.环境 import comfy_env, gpu_by_nvidia_smi, probe_torch
+# ---- 显存档位
+from 运行时.显存 import (DEFAULT_PROFILE, PROFILE_LABELS, PROFILES,
+                     detect_vram_gb, gpu_text, normalize_profile,
+                     profile_for_vram, profile_label, profile_matches_gpu,
+                     profile_of_cfg, resolve_profile,
+                     split_workflow_profile_rel, workflow_profile_dest)
 # ---- 进程
 from 运行时.进程 import (ProcessRegistry, find_comfy_pids, find_main_py_pids,
                      kill_pid, short_cmd, stop_external)
@@ -54,6 +60,12 @@ __all__ = [
     "save_config", "startup_lines",
     # 环境
     "comfy_env", "gpu_by_nvidia_smi", "probe_torch",
+    # 显存档位
+    "DEFAULT_PROFILE", "PROFILE_LABELS", "PROFILES",
+    "detect_vram_gb", "gpu_text", "normalize_profile",
+    "profile_for_vram", "profile_label", "profile_matches_gpu",
+    "profile_of_cfg", "resolve_profile",
+    "split_workflow_profile_rel", "workflow_profile_dest",
     # 进程
     "ProcessRegistry", "find_comfy_pids", "find_main_py_pids", "kill_pid",
     "short_cmd", "stop_external",

@@ -13,7 +13,8 @@ import shutil
 import subprocess
 
 import 部署清单 as dl
-from 运行时 import NO_WINDOW, workflow_library_dir, workflows_dir
+from 运行时 import (NO_WINDOW, profile_of_cfg, workflow_library_dir,
+                  workflow_profile_dest, workflows_dir)
 
 
 # ================================================================ 缺失部署清单
@@ -169,7 +170,8 @@ SKIP_WORKFLOW_DIRS = ("_弃用-工作流", "SeedVR2-画布原件")
 
 # 模型文件夹（v1.10.3）：实体放 <deploy_root>/workflow-library/<模型>/，
 # ComfyUI 的 user/default/workflows 通过 Windows 目录联接指过去。
-MODEL_FOLDERS = ("FlashVSR", "SeedVR2", "MiniMax-H3", "Wan2.2", "Kandinsky", "Z-Image")
+MODEL_FOLDERS = ("FlashVSR", "SeedVR2", "MiniMax-H3", "Wan2.2", "LTX-2.5",
+                 "Kandinsky", "Z-Image")
 # 仓库 workflows/ 子目录名 → 库里模型文件夹名（其余同名沿用）
 MODEL_FOLDER_ALIASES = {"MiniMax": "MiniMax-H3", "ZImage": "Z-Image"}
 
@@ -185,6 +187,8 @@ def _model_folder_for_name(fn):
         return "MiniMax-H3"
     if low.startswith("wan2.2") or low.startswith("wan22"):
         return "Wan2.2"
+    if low.startswith("ltx"):
+        return "LTX-2.5"
     if low.startswith("kandinsky"):
         return "Kandinsky"
     if low.startswith("z-image") or low.startswith("zimage"):
@@ -255,8 +259,11 @@ def _bundled_workflow_items(cfg):
     """仓库 `workflows/` 下所有 UI 格式 json：{库内相对路径: 源路径}。
 
     v1.10.3：保留模型文件夹（仓库子目录映射到 MODEL_FOLDERS，根目录散文件按前缀归属）。
+    v1.20.0：带 `12G/` / `16G/` 档位目录的内置工作流只同步当前档位，并在目标路径剥掉
+    档位目录（同一份模板按档位切换，不在 ComfyUI 里并排出现两套）。
     """
     src = os.path.join(str((cfg or {}).get("deploy_root", "") or ""), "workflows")
+    active = profile_of_cfg(cfg)
     out = {}
     if not os.path.isdir(src):
         return out
@@ -265,8 +272,12 @@ def _bundled_workflow_items(cfg):
         for fn in sorted(files):
             if fn.lower().endswith(".json"):
                 path = os.path.join(dirpath, fn)
-                if _is_ui_workflow(path):
-                    out.setdefault(_dest_rel_for_source(src, path), path)
+                if not _is_ui_workflow(path):
+                    continue
+                dest = _dest_rel_for_source(src, path)
+                allowed, dest = workflow_profile_dest(dest, active)
+                if allowed:
+                    out.setdefault(dest, path)
     return out
 
 

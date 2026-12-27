@@ -82,8 +82,8 @@ class DeployController:
             self.log("[部署] 已有任务在跑，先等它结束", "warn")
             return
         item = dl.by_key(key)
-        if not item or not item.get("hf"):
-            self.log("[部署] %s 没有下载源，需要手动处理" % key, "warn")
+        if not item or not item.get("hf") or item.get("manual"):
+            self.log("[部署] %s 需要手动下载或没有下载源，按清单说明放到目标目录" % key, "warn")
             return
         root = dw.resolve_deploy_root(self.config, item.get("root", "comfy_dir"))
         if not root:

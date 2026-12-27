@@ -6,5 +6,6 @@
   "ffmpeg_dir": "C:\\AI\\ffmpeg\\bin",
   "input_dir": "E:\\VideoUpscale\\input",
   "output_dir": "E:\\VideoUpscale\\output",
-  "comfy_url": "http://127.0.0.1:8188"
+  "comfy_url": "http://127.0.0.1:8188",
+  "vram_profile": "auto"
 }

@@ -48,6 +48,7 @@
     "Comfy-Org/z_image_turbo": "6fc90a3b1b653e935a0d175e260736de25b84df5",
     "Comfy-Org/Wan_2.2_ComfyUI_Repackaged": "5df3a4a3ed0628002308022198249dbbbd045d09",
     "QuantStack/Wan2.2-T2V-A14B-GGUF": "73eafba53a1a8f29254e4c77f92e74ea27d7cd6f",
-    "QuantStack/Wan2.2-I2V-A14B-GGUF": "6c6717459277b9cd1f72579d78a0fd62a79e57dc"
+    "QuantStack/Wan2.2-I2V-A14B-GGUF": "6c6717459277b9cd1f72579d78a0fd62a79e57dc",
+    "Lightricks/LTX-2.5": "69ecadd4932572caf956135d41cbcdbd697aa442"
   }
 }

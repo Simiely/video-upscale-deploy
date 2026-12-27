@@ -90,7 +90,7 @@ class 部署卡:
             return RButton(parent, text="安装",
                            command=lambda: self.deploy.install_builtin(item["key"]),
                            fill=CARD2, fg=TXT, outer=CARD, font=f(8), pady=1, minwidth=46)
-        if item and item.get("hf"):
+        if item and item.get("hf") and not item.get("manual"):
             return RButton(parent, text="下载",
                            command=lambda: self.deploy.download(item["key"]),
                            fill=CARD2, fg=TXT, outer=CARD, font=f(8), pady=1, minwidth=46)

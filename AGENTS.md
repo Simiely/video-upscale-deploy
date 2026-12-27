@@ -14,7 +14,7 @@
 | 区域 | 内容 | 语言 | 什么时候动 |
 |---|---|---|---|
 | 根：`00-ComfyUI底座/` ~ `03-SeedVR2/`、`05-KandinskyImageSR/`、`06-Wan2.2/`、`common.ps1`、`检查环境.ps1` | 装环境、批量放大、图片超分与 Wan 2.2 节点 | PowerShell 5.1 | 换引擎版本、调参数 |
-| `workflows/` | 20 份工作流图（11 份 API 扁平表 + 2 份画布原件 + 3 份图片 UI 图 + 4 份 Wan 2.2 UI 图） | JSON | 换模型、调档位 |
+| `workflows/` | 26 份工作流图（11 份 API 扁平表 + 2 份画布原件 + 3 份图片 UI 图 + 4 份 Wan 2.2 UI 图 + 6 份 LTX-2.5 12G/16G UI 图） | JSON | 换模型、调档位 |
 | `launcher/` | 桌面启动器（界面 + 调度） | Python 3.12+ / tkinter | 改界面、改调度逻辑 |
 | `04-VisualEnhancer/` | 方案四：Merserk Visual Enhancer 下载/安装/启动器（非 ComfyUI） | Python 3.12+ / tkinter + sv-ttk | 改下载链路、界面、打包 |
 
@@ -37,6 +37,7 @@
 | 图片超分（v1.10.0） | Kandinsky ImageSR 2.0：`kandinskylab/kandinsky-image-sr` 官方节点（`kandinsky-imagesr`，commit `f8119222`）+ Flash 2B / 4B INT8 ConvRot 权重 + 公共 `ae.safetensors` |
 | 图片生成（v1.10.0） | `Comfy-Org/z_image_turbo` INT8 ConvRot：扩散 6.20 GB + 文本编码器 5.63 GB，共用 `ae.safetensors` |
 | 视频生成（v1.19.0） | Wan 2.2：TI2V-5B FP16（ComfyUI 原生节点）+ A14B T2V/I2V Q4_K_M GGUF（`city96/ComfyUI-GGUF`，锁 `6ea2651`）+ 4 步 lightx2v LoRA；权重 `Comfy-Org/Wan_2.2_ComfyUI_Repackaged`、`QuantStack/Wan2.2-T2V-A14B-GGUF`、`QuantStack/Wan2.2-I2V-A14B-GGUF` |
+| 视频生成（v1.20.0） | LTX-2.5 22B 蒸馏 int8（ComfyUI v0.50 原生节点，无需自定义节点）；权重 `Lightricks/LTX-2.5`（gated，需手动放置）；启动器显存档位 `12G`（0.5MP + conv VAE）/ `16G`（0.9MP + bf16 VAE），工作流在 `workflows/LTX-2.5/{12G,16G}/` |
 | HF 下载源 | 默认 `hf-mirror.com`，可用环境变量 `HF_ENDPOINT` 覆盖 |
 | VEHelper 运行/打包 | Python 3.14.6（本机）+ tkinter + `sv-ttk` 2.6.1；PyInstaller 6.22.3，产物 `VEHelper.exe` |
 | 方案四外部程序 | `Merserk/dlss5-visual-enhancer` 桌面版，默认安装到 `D:\Tool\VisualEnhancer`（不入库） |
