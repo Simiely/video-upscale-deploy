@@ -46,7 +46,11 @@ jobs:
 
   launcher-tests:
     # 启动器纯标准库单测（tkinter 不在单测里实例化；窗口冒烟另由 tests/manual 手动跑）。
+    # Windows runner 默认 cp1252，中文测试输出 / print 会 UnicodeEncodeError，强制 UTF-8。
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: 'utf-8'
     defaults:
       run:
         working-directory: launcher
