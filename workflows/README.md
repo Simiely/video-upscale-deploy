@@ -80,6 +80,26 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 - **Z-Image** 的提示词默认是一段英文人像示例，换成中文也可以；`Steps = 8`、`CFG = 1` 不要调高。
 - 图片模型在 12GB 显存上跑 4K 放大时建议先试 **Flash 2B**；4B 更慢、更吃显存，但细节与纹理更稳。
 
+### Wan 2.2 · 本地生成型（2026-12-27 新增，UI 格式）
+
+> 走 ComfyUI 原生节点：`5B` 直接用官方模板；`A14B` 用 `Q4_K_M GGUF + 4 步 lightx2v LoRA`（需 `ComfyUI-GGUF` 节点，由 `06-Wan2.2\安装Wan2.2.ps1` 安装）。
+> 权重在启动器「环境 → 查看并处理」按「Wan 2.2 公共 / Wan 2.2 5B / Wan 2.2 A14B」三组下载。
+
+| 文件 | 模型 | 输入 → 输出 | 12G 默认档 |
+|---|---|---|---|
+| [Wan2.2/Wan2.2-5B-文生视频T2V.json](Wan2.2/Wan2.2-5B-文生视频T2V.json) | TI2V-5B FP16（Apache 2.0） | 文本 → 1280×704 / 24fps / 121 帧 ≈ 5 秒（无音频） | 20 步 / CFG 5 / uni_pc |
+| [Wan2.2/Wan2.2-5B-图生视频I2V.json](Wan2.2/Wan2.2-5B-图生视频I2V.json) | TI2V-5B FP16 | 首帧图 + 文本 → 同上 | 已启用 LoadImage |
+| [Wan2.2/Wan2.2-A14B-文生视频T2V.json](Wan2.2/Wan2.2-A14B-文生视频T2V.json) | A14B T2V Q4_K_M GGUF（双专家） | 文本 → 832×480 / 16fps / 81 帧 ≈ 5 秒（无音频） | 4 步 / CFG 1 / 两段采样 0→2→4 |
+| [Wan2.2/Wan2.2-A14B-图生视频I2V.json](Wan2.2/Wan2.2-A14B-图生视频I2V.json) | A14B I2V Q4_K_M GGUF（双专家） | 首帧图 + 文本 → 同上 | 4 步 / CFG 1 |
+
+**Wan 2.2 参数提示**
+
+- **5B** 默认按官方模板 1280×704 / 20 步；12G 如果同时开了别的程序，可降到 960×544 / 121 帧，或把帧数改 81 更快。
+- **A14B** 的 High / Low 两个专家会**依次**上卡，其它权重卸载到内存；本机 64GB 内存足够，但别同时开 H3 或其它大模型。
+- A14B 默认 `Shift = 5.0`、4 步、CFG 1.0；想关闭 4 步加速（质量更稳但慢很多）时：两个 LoRA 强度改 0 或绕过，步数改 20、CFG 改 3.5、两段 split 改 10。
+- 两个模型**都不带音频**；要原生音频/口型继续用 MiniMax H3 工作流。
+- 生成的是 480p / 720p 源片，想要高清交付再用 FlashVSR / SeedVR2 工作流超分；A14B 输出默认在 `E:\VideoUpscale\output\video\wan2.2_A14B_*`。
+
 ### 命名对照（2026-10-14 改名）
 
 | 旧名 | 新名 |
@@ -104,9 +124,9 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 
 ---
 
-## 为什么视频给 API JSON、图片给 UI JSON（v1.10.0 起）
+## 为什么多数视频给 API JSON、图片与 Wan 给 UI JSON（v1.10.0 起）
 
-> 视频三类沿用 API JSON（下文解释）；**3 份图片工作流**来自官方 UI 模板（带 `nodes` 数组），
+> 视频三类沿用 API JSON（下文解释）；**3 份图片工作流与 4 份 Wan 2.2 工作流**来自官方 UI 模板（带 `nodes` 数组），
 > 启动器「恢复」/ 启动自动同步会按模型分文件夹同步到 `{deploy_root}\workflow-library\<模型>\`（ComfyUI 经目录联接读取，v1.10.3 起），直接在 ComfyUI 左下角「工作流」打开。
 
 ComfyUI 前端源码（`comfyui_frontend_package/static/assets/settingStore-*.js`）里有这段判定：

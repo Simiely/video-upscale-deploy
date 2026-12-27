@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "verified_at": "2026-12-25",
+  "verified_at": "2026-12-27",
   "comfyui": {
     "commit": "908b255d84823bcd8449ce149bdd1ef3706a6490",
     "describe": "v0.50.0"
@@ -30,6 +30,11 @@
       "repo": "https://github.com/kandinskylab/kandinsky-image-sr.git",
       "commit": "f8119222e190be41486adda7c5153751c198ff39",
       "describe": "0.2.3"
+    },
+    "ComfyUI-GGUF": {
+      "repo": "https://github.com/city96/ComfyUI-GGUF.git",
+      "commit": "6ea2651e7df66d7585f6ffee804b20e92fb38b8a",
+      "describe": "6ea2651"
     }
   },
   "hf": {
@@ -40,6 +45,9 @@
     "kandinskylab/Kandinsky-ImageSR-2.0-Flash": "18fa6a871d88c80bc02c92cfe36e8d8eaf98bff6",
     "kandinskylab/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot": "b20680de1a5f756a0fa0c4f25683c656460263e2",
     "kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot": "5e70a96166b13154cad9f773d1fc3d66a27f3946",
-    "Comfy-Org/z_image_turbo": "6fc90a3b1b653e935a0d175e260736de25b84df5"
+    "Comfy-Org/z_image_turbo": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "Comfy-Org/Wan_2.2_ComfyUI_Repackaged": "5df3a4a3ed0628002308022198249dbbbd045d09",
+    "QuantStack/Wan2.2-T2V-A14B-GGUF": "73eafba53a1a8f29254e4c77f92e74ea27d7cd6f",
+    "QuantStack/Wan2.2-I2V-A14B-GGUF": "6c6717459277b9cd1f72579d78a0fd62a79e57dc"
   }
 }

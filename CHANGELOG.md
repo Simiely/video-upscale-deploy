@@ -6,6 +6,18 @@
 
 ---
 
+## v1.19.0 · 2026-12-27
+
+**发版快照（仓库 v1.19.0 / 启动器 v1.15.0）。** 新增本地视频生成方案 Wan 2.2：TI2V-5B（FP16，ComfyUI 原生节点）与 A14B（Q4_K_M GGUF + 4 步 lightx2v LoRA）。
+
+- **部署清单**：`部署清单.py` 扩至 30 项 / 10 组，新增 `wan_common`（UMT5-XXL 文本编码器）、`wan5b`（5B DiT + Wan 2.2 VAE）、`wan14b`（T2V/I2V 高/低噪声 GGUF 共 4 个、Wan 2.1 VAE、4 个 4 步 LoRA）8 项，逐项含 HF 路径、大小与 sha256。
+- **节点与版本锁**：新增 `06-Wan2.2/安装Wan2.2.ps1`，安装 `ComfyUI-GGUF`（锁定 commit `6ea2651e7df66d7585f6ffee804b20e92fb38b8a`）并做节点加载自检；`versions.json` 固化该节点与 3 个上游 HF 仓库（`Comfy-Org/Wan_2.2_ComfyUI_Repackaged`、`QuantStack/Wan2.2-T2V-A14B-GGUF`、`QuantStack/Wan2.2-I2V-A14B-GGUF`）。
+- **工作流与模型目录**：新增 `workflows/Wan2.2/` 4 份 UI 工作流（5B T2V/I2V、A14B T2V/I2V）；`部署资源.py` 的 `MODEL_FOLDERS` 增加 `Wan2.2`，启动同步按模型分文件夹写入 `workflow-library/Wan2.2/`。
+- **文档**：更新 `workflows/README.md`、`launcher/README.md`、`docs/目录结构.md`，补齐 Wan 2.2 部署、参数与显存提示。
+- **验证**：单测 199 个、`check_text` / `check_ps` 通过；5B T2V/I2V 与默认 1280×704 / 121 帧实测出片（约 622 s，显存约 8 GB）；A14B 两套工作流完成节点/连线校验，4 个 GGUF 权重尚未下载完，未做 A14B 实机出片。
+
+---
+
 ## v1.18.0 · 2026-12-25
 
 **发版快照（仓库 v1.18.0 / 启动器 v1.14.0）。** 启动器主页面新增输出目录直达条：显示当前 `output_dir`，提供「打开输出目录」按钮，设置变更后路径同步刷新；目录不存在时弹窗提示并写入日志。

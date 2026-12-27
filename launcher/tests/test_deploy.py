@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import 部署下载 as dw  # noqa: E402
 import 部署清单 as dl  # noqa: E402
+import 部署资源 as dr  # noqa: E402
 
 
 class TestExpectNormalize(unittest.TestCase):
@@ -263,11 +264,18 @@ class TestRestoreWorkflows(unittest.TestCase):
         os.makedirs(sub2)
         with open(os.path.join(sub2, "z.json"), "w", encoding="utf-8") as fh:
             json.dump({"nodes": []}, fh)
+        sub3 = os.path.join(self.dep, "workflows", "Wan2.2")
+        os.makedirs(sub3)
+        with open(os.path.join(sub3, "wan.json"), "w", encoding="utf-8") as fh:
+            json.dump({"nodes": []}, fh)
         self.assertIn("MiniMax-H3/t2v.json", dw.workflow_files(self.cfg))
         self.assertIn("Z-Image/z.json", dw.workflow_files(self.cfg))
+        self.assertIn("Wan2.2/wan.json", dw.workflow_files(self.cfg))
+        self.assertEqual(dr._model_folder_for_name("Wan2.2-5B-文生视频T2V.json"), "Wan2.2")
         dw.restore_workflows(self.cfg)
         self.assertTrue(os.path.exists(os.path.join(self.wfdir, "MiniMax-H3", "t2v.json")))
         self.assertTrue(os.path.exists(os.path.join(self.wfdir, "Z-Image", "z.json")))
+        self.assertTrue(os.path.exists(os.path.join(self.wfdir, "Wan2.2", "wan.json")))
 
 
 class TestWorkflowLibraryDir(unittest.TestCase):

@@ -134,7 +134,7 @@ def path_size(p):
     """文件 → 自身字节数；目录 → 递归合计；不存在 → 0。
 
     走 os.scandir 而不是 os.walk + getsize：实测 ComfyUI-Manager（14.8 MB / 上千文件）
-    只要 36 ms，22 项全量探测不到 100 ms，主线程直接算不会卡。
+    只要 36 ms，30 项全量探测不到 100 ms，主线程直接算不会卡。
     """
     try:
         if os.path.isfile(p):
@@ -169,7 +169,7 @@ SKIP_WORKFLOW_DIRS = ("_弃用-工作流", "SeedVR2-画布原件")
 
 # 模型文件夹（v1.10.3）：实体放 <deploy_root>/workflow-library/<模型>/，
 # ComfyUI 的 user/default/workflows 通过 Windows 目录联接指过去。
-MODEL_FOLDERS = ("FlashVSR", "SeedVR2", "MiniMax-H3", "Kandinsky", "Z-Image")
+MODEL_FOLDERS = ("FlashVSR", "SeedVR2", "MiniMax-H3", "Wan2.2", "Kandinsky", "Z-Image")
 # 仓库 workflows/ 子目录名 → 库里模型文件夹名（其余同名沿用）
 MODEL_FOLDER_ALIASES = {"MiniMax": "MiniMax-H3", "ZImage": "Z-Image"}
 
@@ -183,6 +183,8 @@ def _model_folder_for_name(fn):
         return "SeedVR2"
     if low.startswith("minimax"):
         return "MiniMax-H3"
+    if low.startswith("wan2.2") or low.startswith("wan22"):
+        return "Wan2.2"
     if low.startswith("kandinsky"):
         return "Kandinsky"
     if low.startswith("z-image") or low.startswith("zimage"):

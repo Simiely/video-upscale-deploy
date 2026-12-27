@@ -9,10 +9,10 @@
 
 | 组成部分 | 位置 | 干什么 |
 |---|---|---|
-| **部署包** | 根目录 `00-ComfyUI底座/` ~ `03-SeedVR2/`、`05-KandinskyImageSR/` | **装环境**：底座、两套视频引擎、图片超分节点、ffmpeg 体检，全是 PowerShell |
+| **部署包** | 根目录 `00-ComfyUI底座/` ~ `06-Wan2.2/` | **装环境**：底座、视频超分/修复、Wan 2.2 节点、图片模型、ffmpeg 体检，全是 PowerShell |
 | **图形启动器** | [`launcher/`](launcher/) | **日常用**：一个窗口管住启动服务、打开工作流目录、部署自检与升级、实时看日志 |
 | **视觉增强启动器** | [`04-VisualEnhancer/`](04-VisualEnhancer/) | **方案四**：下载 / 安装 / 启动 Merserk Visual Enhancer（非 ComfyUI） |
-| **图片方案** | 启动器「环境 → 查看并处理」 | **图片超分 / 生成**（v1.10.0）：Kandinsky ImageSR Flash/4B 与 Z-Image Turbo，节点、权重、工作流都走启动器 |
+| **图片 / 视频生成方案** | 启动器「环境 → 查看并处理」 | **图片超分 / 生成与 Wan 2.2 视频生成**（v1.19.0）：Kandinsky ImageSR Flash/4B、Z-Image Turbo、Wan 2.2 5B / A14B，节点、权重、工作流都走启动器 |
 
 > **v1.9.0 起两个仓库合并**：原先独立的 [`video-launcher`](https://github.com/Simiely/video-launcher) 仓库整体并入本仓库的 [`launcher/`](launcher/)。
 > 从此工作流改名、路径调整只需改一处，不再需要两个仓库来回同步。
@@ -138,7 +138,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 - FlashVSR：原模型 <https://github.com/OpenImagingLab/FlashVSR>，ComfyUI 节点 <https://github.com/lihaoyun6/ComfyUI-FlashVSR_Ultra_Fast>
 - SeedVR2：原模型 <https://github.com/ByteDance-Seed/SeedVR>，ComfyUI 节点 <https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler>
 - VideoHelperSuite：<https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite>
-- 权重仓库：`JunhaoZhuang/FlashVSR-v1.1`、`numz/SeedVR2_comfyUI`、`AInVFX/SeedVR2_comfyUI`、`kandinskylab/Kandinsky-ImageSR-2.0-Flash`、`kandinskylab/Kandinsky-ImageSR-2.0`、`Comfy-Org/z_image_turbo`
+- 权重仓库：`JunhaoZhuang/FlashVSR-v1.1`、`numz/SeedVR2_comfyUI`、`AInVFX/SeedVR2_comfyUI`、`kandinskylab/Kandinsky-ImageSR-2.0-Flash`、`kandinskylab/Kandinsky-ImageSR-2.0`、`Comfy-Org/z_image_turbo`、`Comfy-Org/Wan_2.2_ComfyUI_Repackaged`、`QuantStack/Wan2.2-T2V-A14B-GGUF`、`QuantStack/Wan2.2-I2V-A14B-GGUF`
 
 ## 说明
 
