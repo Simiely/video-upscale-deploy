@@ -13,8 +13,9 @@
 - **显存档位**：新增 `launcher/运行时/显存.py`；启动时按 `nvidia-smi` 自动识别 12G / 16G（也可在 `启动器配置.json` 写 `vram_profile`），顶栏新增「显存档 12G / 16G」切换并立即生效；从另一台机器拷来的配置与本机显存不符时，启动时弹一次选择，记住「保持当前档」。当前档位只切换内置 LTX-2.5 工作流预设，ComfyUI 启动参数保持原保守值。
 - **LTX-2.5 清单**：`部署清单.py` 扩至 34 项 / 11 组，新增 `ltx25` 4 项（扩散模型、文本编码器、视频/音频 VAE、潜变量上采样），因 `Lightricks/LTX-2.5` 为 gated 仓库，标为「需手动」——只做本地就绪检查，不显示下载按钮，说明里给出放置目录。
 - **LTX-2.5 工作流**：`workflows/LTX-2.5/{12G,16G}/` 各 3 份 UI 图（T2V / I2V / FLF2V），源自 ComfyUI 官方模板；12G 用 0.5MP + `ltx-2.5-video-vae-conv-bf16`，16G 用 0.9MP + `ltx-2.5-video-vae-bf16`（FLF2V 12G 为 960×544，16G 为 1280×720）；提示词增强默认关闭，不依赖额外 E2B 模型。`部署资源.py` 按当前档位只同步对应子目录，目标路径剥掉档位层，切换时同一份文件更新为对应预设，不在 ComfyUI 里并排出现两套；用户改过的文件仍不被覆盖。
+- **架构收敛（P0，按《The Pragmatic Programmer》第 2 版）**：新增纯规则包 `launcher/领域/档位.py`，探测拆分到 `launcher/运行时/显存探测.py`，`运行时/显存.py` 保留兼容门面；启动时显存探测改走 `JobRunner` 后台线程，不再阻塞首屏，结果回主线程后处理自动切档 / 跨机器提示，用户手动点档优先；分层守卫补充 `领域/` 纯规则约束，CI 新增 Windows `launcher-tests` 任务（`compileall` + 全量单测）。
 - **版本锁与文档**：`versions.json` 增加 `Lightricks/LTX-2.5` revision；新增 `docs/LTX-2.5-使用指南.md`，更新 `workflows/README.md`、`launcher/README.md`、`docs/目录结构.md`。
-- **验证**：启动器单测 210 个、pylint E 级 10.00/10、`check_text` / `check_ps` / `check_repo` 通过；UI 冒烟 34 行清单通过；本机自动识别 12.0G → 12G 档，档位切换端到端验证（16G 预设写入、再切回 12G）。
+- **验证**：启动器单测 215 个、pylint E 级 10.00/10、`check_text` / `check_ps` / `check_repo` 通过；UI 冒烟 34 行清单与异步探测断言通过；本机自动识别 12.0G → 12G 档，档位切换端到端验证（16G 预设写入、再切回 12G）。
 - **未做**：LTX-2.5 权重需要 HF 登录并同意许可后手动下载（约 41.16 GB），本轮未下载、未做 12G/16G 实机出片。
 
 ---

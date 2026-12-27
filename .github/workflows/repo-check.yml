@@ -43,3 +43,19 @@ jobs:
         run: pwsh tools/check_ps.ps1
       - name: Kit lock
         run: pwsh tools/update-repo-kit.ps1 -Check
+
+  launcher-tests:
+    # 启动器纯标准库单测（tkinter 不在单测里实例化；窗口冒烟另由 tests/manual 手动跑）。
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: launcher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Syntax check
+        run: python -m compileall -q .
+      - name: Launcher unit tests
+        run: python -m unittest discover -s tests -v

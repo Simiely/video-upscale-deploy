@@ -16,6 +16,7 @@ import unittest
 
 LAUNCHER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UI_DIR = os.path.join(LAUNCHER, "ui")
+DOMAIN_DIR = os.path.join(LAUNCHER, "领域")
 CONTROLLERS_DIR = os.path.join(LAUNCHER, "controllers")
 STATE_FILE = os.path.join(LAUNCHER, "state.py")
 
@@ -114,6 +115,22 @@ class TestUILayer(unittest.TestCase):
                      "SettingsList", "ask_text",
                      "enable_dpi_awareness", "init_scaling"):
             self.assertTrue(hasattr(ui_kit, name), "ui_kit 缺少兼容导出：%s" % name)
+
+
+@unittest.skipUnless(os.path.isdir(DOMAIN_DIR), "领域/ 尚未创建")
+class TestDomainLayer(unittest.TestCase):
+    def test_领域只放纯规则不依赖IO与运行时(self):
+        """领域层只允许纯数据 / 纯函数：不许探测、不许碰 tkinter / 业务 / 运行时。"""
+        banned = {"tkinter", "ui", "ui_kit", "controllers", "services",
+                  "运行时", "部署下载", "部署资源", "部署清单", "部署卡",
+                  "视频方案启动器", "subprocess", "urllib", "http", "socket"}
+        problems = []
+        for path in _iter_py(DOMAIN_DIR):
+            for name, line in _imports(path):
+                if _root(name) in banned:
+                    problems.append("%s:%d import %s" % (
+                        os.path.relpath(path, LAUNCHER), line, name))
+        self.assertFalse(problems, "领域/ 出现越界依赖：\n" + "\n".join(problems))
 
 
 class TestRuntimeLayer(unittest.TestCase):

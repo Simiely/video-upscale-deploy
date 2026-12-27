@@ -168,13 +168,17 @@ class App(更新卡.更新卡, 部署卡.部署卡):
         self._init_vram_state()
 
     def _init_vram_state(self):
-        """解析显存档位：配置显式指定 > nvidia-smi 自动识别 > 默认 12G。
+        """初始化显存档位（不启动 nvidia-smi，探测异步进行）。
 
-        必须在构建界面和同步内置工作流之前完成，工作流同步会按档位挑选 12G/16G 预设。
+        显式配置：立刻采用该档位；auto/缺省：先按默认 12G 出界面并同步，
+        后台探测返回后再修正档位。
         """
         raw = CONFIG.get("vram_profile")
-        self._gpu_total_gb = rt.detect_vram_gb()
-        profile, source = rt.resolve_profile(raw, self._gpu_total_gb)
+        self._vram_cfg_raw = raw
+        self._gpu_total_gb = None
+        self._vram_probe_done = False
+        self._vram_user_override = False
+        profile, source = rt.resolve_profile(raw, None, detect=False)
         CONFIG["vram_profile"] = profile
         self._vram_source = source
         self._vram_was_explicit = bool(rt.normalize_profile(raw))
@@ -192,16 +196,71 @@ class App(更新卡.更新卡, 部署卡.部署卡):
         if self._vram_source == "auto":
             why = "自动识别本机 %s 显存" % gbt
         elif self._vram_source == "config":
-            why = "配置指定" + ("（本机 %s 显存）" % gbt if gbt else "")
+            if not self._vram_probe_done:
+                why = "配置指定（显存后台检测中）"
+            else:
+                why = "配置指定" + ("（本机 %s 显存）" % gbt if gbt
+                                    else "（未检测到 NVIDIA 显存）")
+        elif not self._vram_probe_done:
+            why = "显存后台检测中，暂按默认档"
         else:
             why = "未检测到 NVIDIA 显卡，使用默认档"
         self.log("[显存] 当前档位 %s（%s）· LTX-2.5 预设：%s"
                  % (label, why, self._profile_summary(profile)), "hi")
 
+    def _start_vram_probe(self):
+        """后台探测本机总显存；结果经 uiqueue 回到主线程处理。"""
+        if not self.jobs.submit("vram_probe", rt.detect_vram_gb,
+                                on_done=self._on_vram_probe_done,
+                                on_error=self._on_vram_probe_error):
+            self._on_vram_probe_error(RuntimeError("探测任务未能启动"), "")
+
+    def _on_vram_probe_error(self, exc, _tb):
+        self._on_vram_probe_done(None, error=exc)
+
+    def _on_vram_probe_done(self, gpu_gb, error=None):
+        """主线程处理探测结果：更新档位；必要时提示跨机器配置差异。"""
+        if self._closing:
+            return
+        self._vram_probe_done = True
+        self._gpu_total_gb = gpu_gb
+        if error is not None:
+            self.log("[显存] 后台探测失败：%s；沿用当前档位 %s（%s）"
+                     % (error, rt.profile_label(CONFIG.get("vram_profile")),
+                        self._profile_summary(CONFIG.get("vram_profile"))), "warn")
+            return
+        if self._vram_was_explicit:
+            detected = rt.profile_for_vram(gpu_gb) if gpu_gb is not None else ""
+            if self._vram_user_override:
+                # 探测期间用户已手动点档：记住这台机器已确认，不再弹窗打扰
+                self._remember_vram_hw(detected)
+            else:
+                self._maybe_ask_vram_switch()
+            self._log_vram_profile()
+            return
+        profile, source = rt.resolve_profile(self._vram_cfg_raw, gpu_gb, detect=False)
+        self._vram_source = source
+        old = rt.profile_of_cfg(CONFIG)
+        CONFIG["vram_profile"] = profile
+        self._refresh_profile_buttons()
+        if old != profile:
+            self.log("[显存] 检测到本机 %s 显存，自动切换为 %s 档"
+                     % (rt.gpu_text(gpu_gb), rt.profile_label(profile)), "hi")
+            self._sync_after_profile_switch(profile)
+        self._log_vram_profile()
+
+    def _remember_vram_hw(self, detected):
+        if not detected or self._vram_hw == detected:
+            return
+        self._vram_hw = detected
+        err = rt.save_config(_cfg_path, {"vram_profile_hw": detected})
+        if err:
+            self.log("[显存] 硬件确认状态写入配置失败：%s" % err, "warn")
+
     def _maybe_ask_vram_switch(self):
-        """配置里存的是另一台机器选的档位、与本机显存不一致时，启动时问一次。"""
+        """配置里存的是另一台机器选的档位、与本机显存不一致时，启动后问一次。"""
         gb = self._gpu_total_gb
-        if not self._vram_was_explicit or gb is None:
+        if not self._vram_was_explicit or gb is None or self._vram_user_override:
             return
         current = rt.profile_of_cfg(CONFIG)
         detected = rt.profile_for_vram(gb)
@@ -216,10 +275,9 @@ class App(更新卡.更新卡, 部署卡.部署卡):
             [("keep", "保持 %s 档" % cur_lab, False),
              (detected, "切换到 %s 档" % det_lab, True)])
         if pick == detected:
-            self._set_vram_profile(detected, sync=False)
+            self._set_vram_profile(detected, sync=True)
         elif pick == "keep":
-            self._vram_hw = detected
-            rt.save_config(_cfg_path, {"vram_profile_hw": detected})
+            self._remember_vram_hw(detected)
             self.log("[显存] 已按配置保持 %s 档（本机检测为 %s 显存）"
                      % (cur_lab, rt.gpu_text(gb)), "dim")
 
@@ -243,6 +301,10 @@ class App(更新卡.更新卡, 部署卡.部署卡):
         """切换显存档位：写回配置、刷新顶栏按钮，并按需同步对应工作流预设。"""
         profile = rt.normalize_profile(profile) or rt.DEFAULT_PROFILE
         old = rt.profile_of_cfg(CONFIG)
+        if old != profile:
+            self._vram_user_override = True
+            self._vram_was_explicit = True
+            self._vram_source = "config"
         CONFIG["vram_profile"] = profile
         self._refresh_profile_buttons()
         updates = {"vram_profile": profile}
@@ -254,28 +316,30 @@ class App(更新卡.更新卡, 部署卡.部署卡):
             self.log("[显存] 档位写入配置失败（本次运行仍生效）：%s" % err, "warn")
         if old == profile:
             return
-        self._vram_source = "config"
-        self._vram_was_explicit = True
         label = rt.profile_label(profile)
         self.log("[显存] 已切换为 %s 档 · LTX-2.5 预设：%s"
                  % (label, self._profile_summary(profile)), "hi")
         if sync:
-            try:
-                added, updated, msg = self.deploy.sync_workflows()
-                parts = []
-                if added:
-                    parts.append("新增 %d 份" % added)
-                if updated:
-                    parts.append("更新 %d 份" % updated)
-                if parts:
-                    self.log("[工作流] 已按 %s 档切换：%s（%s）"
-                             % (label, "，".join(parts), msg), "ok")
-            except Exception as exc:      # 同步失败不影响档位选择，只提示
-                self.log("[工作流] 按 %s 档同步失败：%s" % (label, exc), "warn")
-            self._refresh_workflows()
-            self._refresh_deploy()
-            if self.service.state.alive:
-                self.log("[显存] 工作流文件已切换；在 ComfyUI 页面刷新工作流列表即可生效", "dim")
+            self._sync_after_profile_switch(profile)
+
+    def _sync_after_profile_switch(self, profile):
+        label = rt.profile_label(profile)
+        try:
+            added, updated, msg = self.deploy.sync_workflows()
+            parts = []
+            if added:
+                parts.append("新增 %d 份" % added)
+            if updated:
+                parts.append("更新 %d 份" % updated)
+            if parts:
+                self.log("[工作流] 已按 %s 档切换：%s（%s）"
+                         % (label, "，".join(parts), msg), "ok")
+        except Exception as exc:      # 同步失败不影响档位选择，只提示
+            self.log("[工作流] 按 %s 档同步失败：%s" % (label, exc), "warn")
+        self._refresh_workflows()
+        self._refresh_deploy()
+        if self.service.state.alive:
+            self.log("[显存] 工作流文件已切换；在 ComfyUI 页面刷新工作流列表即可生效", "dim")
 
     def _notify(self, kind, title, msg):
         """控制器只说要弹什么，弹窗方式留在 UI 层。"""
@@ -302,12 +366,12 @@ class App(更新卡.更新卡, 部署卡.部署卡):
             self.log("[日志] 落盘失败，已降级为不落盘：%s" % self.logfile.degraded, "warn")
 
     def _bootstrap(self):
-        self._maybe_ask_vram_switch()
-        self._log_vram_profile()
-        self._autosync_bundled_workflows()
         self._drain_log()
+        self._start_vram_probe()
         self._probe_loop()
         self.root.after(8000, self._auto_check_update)
+        self._log_vram_profile()
+        self._autosync_bundled_workflows()
 
     def _auto_check_update(self):
         if not self._closing:

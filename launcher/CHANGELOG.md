@@ -8,15 +8,17 @@
 
 ### 新增
 - `运行时/显存.py`：`normalize_profile` / `detect_vram_gb` / `resolve_profile` / `profile_matches_gpu` / `workflow_profile_dest` 等纯函数；`nvidia-smi` 探测失败回退 12g
-- 顶栏「显存档 12G / 16G」直切：写回 `启动器配置.json` 的 `vram_profile` 与 `vram_profile_hw`，触发工作流按档位同步；配置来自另一台机器且与本机显存不符时启动弹一次选择
+- **架构收敛（P0）**：规则拆分到 `领域/档位.py`（纯函数，不依赖 IO / 运行时 / UI），探测拆分到 `运行时/显存探测.py`（纯解析 `parse_vram_mb_text` + 子进程 `detect_vram_gb`），`运行时/显存.py` 保留旧 import 面；启动时显存探测改为 `JobRunner` 后台执行，`_init_vram_state()` 不再同步等待 `nvidia-smi`，探测回调回主线程后再处理自动切档 / 跨机器弹窗，探测期间用户手动点档不被覆盖
+- 顶栏「显存档 12G / 16G」直切：写回 `启动器配置.json` 的 `vram_profile` 与 `vram_profile_hw`，触发工作流按档位同步；配置来自另一台机器且与本机显存不符时启动弹一次选择（异步探测完成后提示）
 - `部署清单.py`：`ltx25` 组 4 项（扩散模型 / 文本编码器 / 视频+音频 VAE / 潜变量上采样），`manual=True` 只做本地检查；部署清单 30 项 / 10 组 → 34 项 / 11 组
 - `部署资源.py`：`MODEL_FOLDERS` 增加 `LTX-2.5`，`LTX*` 工作流归入该文件夹；带 `12G/` `16G/` 的内置工作流只同步当前档位并剥掉档位目录
 - `workflows/LTX-2.5/{12G,16G}/`：T2V / I2V / FLF2V 共 6 份官方模板派生 UI 工作流
 - `ui/dialogs.py`：新增通用 `ask_choice` 模态选择弹窗
 
 ### 验证
-- 启动器单测 210 个（新增 `tests/test_vram_profile.py` 11 个）；pylint E 级 10.00/10；`check_text` / `check_ps` 通过
-- UI 冒烟 34 项清单与全部既有断言通过；端到端脚本验证 12G↔16G 切换会更新目标工作流且不产生两套文件
+- 启动器单测 215 个（新增 `tests/test_vram_profile.py` 11 个 + 探测/领域契约 4 个 + 领域分层守卫 1 个）；pylint E 级 10.00/10；`check_text` / `check_ps` / `check_repo` 通过
+- UI 冒烟 34 项清单与全部既有断言通过（含「构造返回时未同步等待 nvidia-smi」「后台探测回调回到主线程」）；端到端脚本验证 12G↔16G 切换会更新目标工作流且不产生两套文件
+- CI `repo-check.yml` 新增 Windows 任务 `launcher-tests`：`compileall` + 启动器全量 unittest
 - LTX-2.5 权重未下载（gated，需手动），未做 12G/16G 实机出片
 
 ## v1.15.0 · 2026-12-27

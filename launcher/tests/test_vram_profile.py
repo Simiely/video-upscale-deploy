@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -12,6 +13,8 @@ import 部署清单 as dl  # noqa: E402
 import 部署下载 as dw  # noqa: E402
 import 部署资源 as dr  # noqa: E402
 import 运行时 as rt  # noqa: E402
+import 运行时.显存探测 as probe  # noqa: E402
+from 领域 import 档位 as domain  # noqa: E402
 
 
 class TestProfilePure(unittest.TestCase):
@@ -53,6 +56,60 @@ class TestProfilePure(unittest.TestCase):
         ok, dest = rt.workflow_profile_dest("Wan2.2/wan.json", "12g")
         self.assertTrue(ok)
         self.assertEqual(dest, "Wan2.2/wan.json")
+
+
+class TestVramProbeContract(unittest.TestCase):
+    """领域规则与探测基础设施的契约：规则纯、探测可注入、失败可降级。"""
+
+    def test_领域resolve_profile_通过probe注入不自行探测(self):
+        calls = []
+
+        def fake_probe():
+            calls.append(1)
+            return 16.0
+
+        self.assertEqual(domain.resolve_profile("12g", probe=fake_probe),
+                         ("12g", "config"))
+        self.assertEqual(calls, [])
+        self.assertEqual(domain.resolve_profile("auto", probe=fake_probe),
+                         ("16g", "auto"))
+        self.assertEqual(calls, [1])
+        self.assertEqual(domain.resolve_profile("auto", probe=lambda: None),
+                         ("12g", "default"))
+        # 已给 gpu_gb 时不再调用 probe
+        self.assertEqual(domain.resolve_profile("auto", gpu_gb=12.0, probe=fake_probe),
+                         ("12g", "auto"))
+        self.assertEqual(calls, [1])
+
+    def test_旧门面resolve_profile保留detect开关(self):
+        with mock.patch.object(rt.显存, "detect_vram_gb", return_value=16.0) as m:
+            self.assertEqual(rt.resolve_profile("auto"), ("16g", "auto"))
+            self.assertEqual(rt.resolve_profile("auto", detect=False),
+                             ("12g", "default"))
+            self.assertEqual(rt.resolve_profile("12g"), ("12g", "config"))
+        self.assertEqual(m.call_count, 1)
+
+    def test_parse_vram_mb_text_解析多卡与脏输出(self):
+        self.assertEqual(probe.parse_vram_mb_text("12288\n"), 12.0)
+        self.assertEqual(probe.parse_vram_mb_text("12288, NVIDIA\n"), 12.0)
+        self.assertEqual(probe.parse_vram_mb_text("12288\n16384\n"), 16.0)
+        self.assertIsNone(probe.parse_vram_mb_text(""))
+        self.assertIsNone(probe.parse_vram_mb_text("not-a-number\n-1\n0\n"))
+        self.assertIsNone(probe.parse_vram_mb_text(None))
+
+    def test_detect_vram_gb_异常与非零返回降级为None(self):
+        with mock.patch.object(probe.subprocess, "run",
+                               side_effect=FileNotFoundError("nvidia-smi")):
+            self.assertIsNone(probe.detect_vram_gb())
+        with mock.patch.object(probe.subprocess, "run",
+                               side_effect=probe.subprocess.TimeoutExpired("x", 5)):
+            self.assertIsNone(probe.detect_vram_gb())
+        bad = mock.Mock(returncode=1, stdout="", stderr="err")
+        with mock.patch.object(probe.subprocess, "run", return_value=bad):
+            self.assertIsNone(probe.detect_vram_gb())
+        good = mock.Mock(returncode=0, stdout="16384\n", stderr="")
+        with mock.patch.object(probe.subprocess, "run", return_value=good):
+            self.assertEqual(probe.detect_vram_gb(), 16.0)
 
 
 class TestProfileWorkflowSync(unittest.TestCase):

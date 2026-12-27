@@ -61,6 +61,9 @@ def check(cond, msg):
 def main():
     root = tk.Tk()
     app = v.App(root)
+    # 构造返回时还没跑事件循环：显存探测必须是在后台线程里，不应阻塞首屏
+    check(getattr(app, "_vram_probe_done", True) is False,
+          "显存探测异步启动（构造返回时未同步等待 nvidia-smi）")
     for _ in range(6):
         root.update_idletasks()
         root.update()
@@ -98,6 +101,14 @@ def main():
         root.update()
         _t.sleep(0.05)
     check("冒烟" in app.logtxt.get("1.0", "end-1c"), "日志能进日志区")
+
+    # 显存探测回调应经后台线程回到主线程（本机有 nvidia-smi 时很快完成）
+    deadline = _t.time() + 6
+    while not app._vram_probe_done and _t.time() < deadline:
+        root.update()
+        _t.sleep(0.05)
+    check(app._vram_probe_done, "后台显存探测结果已回到主线程")
+    print("        显存探测：%s，档位 %s" % (app._gpu_total_gb, v.CONFIG.get("vram_profile")))
 
     # 4) 单页启动器：没有引擎 / 批量 / 工作流下拉，只剩四块卡
     check(not hasattr(app, "_select_nav"), "引擎导航已移除")
