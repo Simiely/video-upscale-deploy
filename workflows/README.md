@@ -5,6 +5,7 @@
 > 本机（4070 SUPER 12G）当前各模型可用状态、实测结果与逐项操作清单见 [docs/工作流使用清单.md](../docs/工作流使用清单.md)（2026-12-29 核对）。
 > 日常选流程、先改哪几项、逐份说明速查见 [docs/常用工作流速查清单.md](../docs/常用工作流速查清单.md)；库内每份 UI 工作流加载后，说明节点第一节即 `⚡ 先改这里（常用修改项）`。
 > **内置预设**：本目录共跟踪 24 份 UI 预设。10 份位于模型子目录（Kandinsky 2、LTX-2.5 12G 3、Wan2.2 4、Z-Image 1）；另 14 份（FlashVSR 5、SeedVR2 7、MiniMax 2）直接放在 `workflows/` 根目录，避免与子目录里的同名 API 图冲突。启动器部署/恢复时按文件名前缀自动同步到 `workflow-library/<模型>/`。
+> **云端同步**：启动器 v1.17.0 起会自动检查 GitHub `main` 的 [preset-index.json](preset-index.json)，只下载新增/变更的 UI 预设并校验 sha256；工作流卡可点「同步预设」手动触发。新增或修改 UI 工作流后请运行 `python tools/update_workflow_index.py` 更新索引，单测会校验索引与文件一致。
 
 ---
 

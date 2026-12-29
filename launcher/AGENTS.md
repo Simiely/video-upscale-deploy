@@ -42,6 +42,7 @@
 - **拼外部 DSL（WQL / 正则 / SQL）别用 `%` 格式化，占位符替换后要核对通配符**（v1.2.13）：`Name like '%python%'` 里的 `%p` / `%'` 会被 Python 当格式符炸掉；换成占位符替换后又把 `%` 丢了变成精确匹配——**返回空且不报错**，看着就像"本机没有 python 进程"。对照实验（去掉过滤列全部 / 加回过滤变空）两步锁定。
 - **部署状态现在有四态**（v1.10.0）：就绪 / 缺失 / 不完整 / **待升级**。条目带 `version` 且文件齐全但版本不符时返回「待升级」，`_deploy_action` 显示「升级」并调同一条安装脚本，`_size_text` / `_deploy_brief` 对它返回 `-` / `待升级`。新增状态必须同步状态颜色映射、`verify_deploy` 的 OK/缺 标记与 `test_deploy`——否则界面会静默当成缺失/就绪。
 - **v1.9.0 起启动器只做四件事**：拉起 / 停止 ComfyUI、打开网页、扫描并打开工作流目录、部署检查；**不推送、不提交 `/prompt`、不入队、不跑批量脚本、不转换工作流**。运行统一在 ComfyUI 左下角「工作流」里进行。UI→API 转换、桥接扩展 / `pending.json`、`TaskController`、引擎卡 / 提示词 / 工作流下拉均已删除，不要再加回来。
+- **云端预设同步（v1.17.0）**：`预设同步.py` 拉取仓库 `workflows/preset-index.json`（生成器 `tools/update_workflow_index.py`，单测守索引与文件同步），只下载新增/变更 UI JSON 并校验 sha256 + `nodes`；`manifest` v2 的 `sources` 标记 `local`/`remote`，`auto_sync_workflows` 不得把远端已更新的文件降级成本地旧包；用户改过/删除的文件两端都保护；网络失败由 `DeployController` 回退本地内置；启动后等显存档位探测完成再后台同步一次，工作流卡「同步预设」按钮手动触发。
 - **显存档位（v1.16.0 / v1.20.0 异步化）**：`CONFIG["vram_profile"]` 显式 `12g`/`16g` 优先，`auto`/缺省才调 `nvidia-smi`（失败回退 12g）；纯规则在 `领域/档位.py`，探测在 `运行时/显存探测.py`，`运行时/显存.py` 仅保留兼容门面（`resolve_profile(detect=...)` 旧签名不变）。`_init_vram_state()` 在构建界面前只解析显式/默认档位，不再同步等 `nvidia-smi`；`_bootstrap()` 用 `JobRunner` 提交 `vram_probe`，回调 `_on_vram_probe_done()` 回到主线程后：显式配置与本机不符时弹一次选择，auto 档发现更合适档位时自动切换并同步工作流，探测期间用户已手动点档则保留用户选择。顶栏切换写回 `vram_profile` 与 `vram_profile_hw`；工作流目录里的 `12G/` `16G/` 段只同步当前档并在目标路径剥掉（切档覆盖同一份，不并排两套；用户改过的仍不覆盖）。LTX-2.5 是 gated HF 权重，清单标 `manual=True`，`_deploy_action` 只显示「需手动」、下载入口不可用。
 
 

@@ -16,10 +16,14 @@ from 运行时 import ProcessRegistry  # noqa: E402
 class FakeJobs:
     def __init__(self):
         self.calls = []
+        self.busy = set()
 
     def submit(self, name, fn, *, on_done=None, on_error=None):
         self.calls.append((name, fn))
         return True
+
+    def is_busy(self, name):
+        return name in self.busy
 
 
 class FakeProc:
@@ -215,6 +219,49 @@ class TestDeployController(unittest.TestCase):
         self.assertEqual(len(logs), n)       # 不足 10% 不刷日志
         ctl.item_progress("k", "下载", 60, 100)
         self.assertEqual(len(logs), n + 1)
+
+    def test_云端预设同步提交后台任务(self):
+        ctl, logs, _, _, _, jobs = make()
+        self.assertTrue(ctl.sync_workflows_remote(manual=True))
+        self.assertEqual(jobs.calls[-1][0], "workflows_remote")
+        self.assertTrue(any("正在检查 GitHub 云端预设" in m for m, _ in logs))
+
+        jobs.busy.add("workflows_remote")
+        n = len(jobs.calls)
+        self.assertFalse(ctl.sync_workflows_remote(manual=True))
+        self.assertEqual(len(jobs.calls), n)
+        self.assertTrue(any("正在进行" in m for m, _ in logs))
+
+    def test_云端预设同步成功刷新并记日志(self):
+        ctl, logs, _, _, _, _ = make()
+        synced = []
+        ctl.on_workflows_synced = lambda: synced.append(True)
+        with mock.patch("controllers.deploy.ps.sync_remote",
+                        return_value=(1, 1, 2, 2, "云端预设目录")) as remote:
+            res = ctl._run_remote_sync(True)
+            ctl._remote_sync_done(res)
+        remote.assert_called_once_with(ctl.config, proxy=mock.ANY)
+        self.assertTrue(res["ok"])
+        self.assertEqual(synced, [True])
+        self.assertTrue(any("云端预设已同步：新增 1，更新 1，下载 2 份" in m
+                            for m, _ in logs))
+
+    def test_云端预设同步失败回退本地内置(self):
+        ctl, logs, _, _, _, _ = make()
+        synced = []
+        ctl.on_workflows_synced = lambda: synced.append(True)
+        with mock.patch("controllers.deploy.ps.sync_remote",
+                        side_effect=RuntimeError("network down")), \
+             mock.patch("controllers.deploy.dw.auto_sync_workflows",
+                        return_value=(2, 0, "local")) as local:
+            res = ctl._run_remote_sync(True)
+            ctl._remote_sync_done(res)
+        local.assert_called_once_with(ctl.config)
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["local_added"], 2)
+        self.assertEqual(synced, [True])
+        self.assertTrue(any("已回退本地内置" in m for m, _ in logs))
+        self.assertTrue(any("本地内置补同步：新增 2" in m for m, _ in logs))
 
 
 if __name__ == "__main__":

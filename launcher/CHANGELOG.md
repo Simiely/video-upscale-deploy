@@ -2,6 +2,21 @@
 
 本文件记录本项目的版本变更。格式：版本号 + 日期 + 变更分类。
 
+## v1.17.0 · 2026-12-29
+
+**新增云端预设同步：启动器自动检查 GitHub main 的工作流预设并只拉取变更项，失败回退本地内置。**
+
+### 新增
+- `预设同步.py`：拉取 `workflows/preset-index.json` 清单，按文件名前缀/模型目录映射到当前显存档位；只下载新增或变更的 UI JSON，校验 sha256 与 `nodes` UI 格式后原子写入 `workflow-library`
+- `workflows/preset-index.json` + `tools/update_workflow_index.py`：仓库内 UI 预设清单（27 份，含 LTX 2 档），记录每份路径、大小与 sha256；CI/单测守卫索引不得过期
+- 工作流卡新增「同步预设」按钮：手动触发 GitHub 云端同步并写日志；启动器在显存档位探测完成后自动后台检查一次
+- `部署资源.py` manifest 升级为 `version: 2`，记录每份预设来源 `local` / `remote`：远端已更新的文件不会被本地旧部署包反向降级；云端同步同样保留用户改过的文件、不复活用户删除项
+- 网络失败/清单或哈希异常自动回退 `auto_sync_workflows` 本地内置补齐，不阻塞界面
+
+### 验证
+- 启动器单测全量通过（新增 `tests/test_preset_remote.py` 8 个与控制器云端同步 3 个）：清单校验、哈希错误重试、只下载新增/变更、用户文件保护、删除不复活、12G/16G 过滤、远端不被本地降级
+- `tools/update_workflow_index.py --check` 与全量 `compileall` 通过
+
 ## v1.16.0 · 2026-12-27
 
 **新增显存档位（12G / 16G）与 LTX-2.5 视频生成接入。**

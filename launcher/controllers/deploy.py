@@ -10,12 +10,16 @@ import time
 
 import 部署清单 as dl
 import 部署下载 as dw
+import 预设同步 as ps
 import 运行时 as rt
 from 运行时 import strip_ansi
 
+JOB_WORKFLOW_REMOTE = "workflows_remote"
+
 
 class DeployController:
-    def __init__(self, config, *, log, post, jobs, set_row, refresh, on_restored, closing):
+    def __init__(self, config, *, log, post, jobs, set_row, refresh, on_restored, closing,
+                 on_workflows_synced=None):
         self.config = config
         self.log = log
         self.post = post                  # 投递回主线程，通常是 uiqueue.put
@@ -23,6 +27,7 @@ class DeployController:
         self.set_row = set_row            # (key, text) -> None，主线程写弹窗"大小"列
         self.refresh = refresh            # () -> None，主线程重跑探测并重建界面
         self.on_restored = on_restored    # () -> None，恢复完成后刷新清单 + 工作流下拉
+        self.on_workflows_synced = on_workflows_synced
         self.closing = closing            # () -> bool
 
         self.running = False
@@ -104,6 +109,80 @@ class DeployController:
     def sync_workflows(self):
         """启动时静默同步内置工作流模板。返回 (新增, 更新, 说明)。"""
         return dw.auto_sync_workflows(self.config)
+
+    def _remote_job_busy(self):
+        checker = getattr(self.jobs, "is_busy", None)
+        return bool(checker(JOB_WORKFLOW_REMOTE)) if checker else False
+
+    def sync_workflows_remote(self, manual=False):
+        """检查并拉取 GitHub 云端预设；失败自动回退本地内置，不阻塞主线程。"""
+        if self.closing():
+            return False
+        if self._remote_job_busy():
+            if manual:
+                self.log("[工作流] 云端预设同步正在进行，请稍候", "dim")
+            return False
+        if manual:
+            self.log("[工作流] 正在检查 GitHub 云端预设…", "dim")
+        ok = self.jobs.submit(
+            JOB_WORKFLOW_REMOTE,
+            lambda: self._run_remote_sync(manual),
+            on_done=self._remote_sync_done,
+            on_error=self._remote_sync_error,
+        )
+        if not ok and manual:
+            self.log("[工作流] 云端预设同步未能启动", "warn")
+        return ok
+
+    def _run_remote_sync(self, manual):
+        """后台线程：云端清单同步；任何失败都回退本机内置补齐。"""
+        try:
+            added, updated, skipped, downloaded, msg = ps.sync_remote(
+                self.config, proxy=dw.proxy_for("GitHub"))
+            return {
+                "ok": True, "manual": bool(manual), "added": added,
+                "updated": updated, "skipped": skipped,
+                "downloaded": downloaded, "msg": msg,
+            }
+        except Exception as exc:
+            try:
+                local_added, local_updated, local_msg = dw.auto_sync_workflows(self.config)
+            except Exception as fallback_exc:
+                local_added, local_updated = 0, 0
+                local_msg = str(fallback_exc)
+            return {
+                "ok": False, "manual": bool(manual), "error": str(exc),
+                "local_added": local_added, "local_updated": local_updated,
+                "local_msg": local_msg,
+            }
+
+    def _remote_sync_done(self, res):
+        """主线程：记录云端同步结果并刷新工作流摘要。"""
+        manual = bool(res.get("manual"))
+        if res.get("ok"):
+            added, updated = res.get("added", 0), res.get("updated", 0)
+            skipped, downloaded = res.get("skipped", 0), res.get("downloaded", 0)
+            checked = added + updated + skipped
+            if added or updated:
+                self.log("[工作流] 云端预设已同步：新增 %d，更新 %d，下载 %d 份（检查 %d 份，跳过 %d 份）"
+                         % (added, updated, downloaded, checked, skipped), "ok")
+            elif manual:
+                self.log("[工作流] 云端预设已是最新（检查 %d 份，跳过 %d 份）"
+                         % (checked, skipped), "dim")
+        else:
+            self.log("[工作流] 云端预设同步失败，已回退本地内置：%s"
+                     % res.get("error", ""), "warn" if manual else "dim")
+            added, updated = res.get("local_added", 0), res.get("local_updated", 0)
+            if added or updated:
+                self.log("[工作流] 本地内置补同步：新增 %d，更新 %d"
+                         % (added, updated), "dim")
+        changed = bool(res.get("added") or res.get("updated")
+                       or res.get("local_added") or res.get("local_updated"))
+        if changed and self.on_workflows_synced is not None:
+            self.on_workflows_synced()
+
+    def _remote_sync_error(self, exc, _tb):
+        self.log("[工作流] 云端预设同步异常，已保留本地预设：%s" % exc, "warn")
 
     # ---------------------------------------------------------------- 退出清理
     def busy(self):

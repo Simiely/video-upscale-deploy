@@ -41,7 +41,7 @@ from ui_kit import (
 # ---------------------------------------------------------------- 配置
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-APP_VER = "v1.16.0"                                 # 窗口标题与文档基线共用；发版必更
+APP_VER = "v1.17.0"                                 # 窗口标题与文档基线共用；发版必更
 CONFIG = {
     "comfy_dir":    r"C:\AI\ComfyUI",
     "comfy_py":     r"C:\AI\ComfyUI\.venv\Scripts\python.exe",
@@ -139,6 +139,7 @@ class App(更新卡.更新卡, 部署卡.部署卡):
         self.uiqueue = queue.Queue()    # 后台线程 → 主线程的回调队列（tkinter 非线程安全）
         self.jobs = JobRunner(self.uiqueue.put)   # 后台任务统一入口：同名任务未结束会拒绝重入
         self._closing = False
+        self._remote_workflow_sync_started = False
         self.service = ServiceController(
             CONFIG,
             log=self.log,
@@ -157,6 +158,7 @@ class App(更新卡.更新卡, 部署卡.部署卡):
             refresh=lambda: self._refresh_deploy(verbose=True),
             on_restored=self._after_deploy_restore,
             closing=lambda: self._closing,
+            on_workflows_synced=self._after_remote_workflow_sync,
         )
         self.workflow = WorkflowController(CONFIG)
         self.update = UpdateController(
@@ -228,6 +230,7 @@ class App(更新卡.更新卡, 部署卡.部署卡):
             self.log("[显存] 后台探测失败：%s；沿用当前档位 %s（%s）"
                      % (error, rt.profile_label(CONFIG.get("vram_profile")),
                         self._profile_summary(CONFIG.get("vram_profile"))), "warn")
+            self._auto_sync_remote_workflows()
             return
         if self._vram_was_explicit:
             detected = rt.profile_for_vram(gpu_gb) if gpu_gb is not None else ""
@@ -237,6 +240,7 @@ class App(更新卡.更新卡, 部署卡.部署卡):
             else:
                 self._maybe_ask_vram_switch()
             self._log_vram_profile()
+            self._auto_sync_remote_workflows()
             return
         profile, source = rt.resolve_profile(self._vram_cfg_raw, gpu_gb, detect=False)
         self._vram_source = source
@@ -248,6 +252,7 @@ class App(更新卡.更新卡, 部署卡.部署卡):
                      % (rt.gpu_text(gpu_gb), rt.profile_label(profile)), "hi")
             self._sync_after_profile_switch(profile)
         self._log_vram_profile()
+        self._auto_sync_remote_workflows()
 
     def _remember_vram_hw(self, detected):
         if not detected or self._vram_hw == detected:
@@ -357,6 +362,18 @@ class App(更新卡.更新卡, 部署卡.部署卡):
         """部署仓库资源铺完后：刷新环境清单与工作流摘要。"""
         self._refresh_deploy(verbose=True)
         self._refresh_workflows(verbose=True)
+
+    def _after_remote_workflow_sync(self):
+        """云端预设拉取完成后：刷新工作流摘要与环境清单。"""
+        self._refresh_workflows()
+        self._refresh_deploy()
+
+    def _auto_sync_remote_workflows(self):
+        """显存档位确定后，后台检查一次 GitHub 云端预设（只执行一次）。"""
+        if self._closing or self._remote_workflow_sync_started:
+            return
+        self._remote_workflow_sync_started = True
+        self.deploy.sync_workflows_remote(manual=False)
 
     def _init_logfile(self):
         # 日志落盘旁路（v1.2.8）：默认关闭；关着时是 NoopLog，日志漏斗处就不必判空
@@ -493,8 +510,19 @@ class App(更新卡.更新卡, 部署卡.部署卡):
                                 anchor="w", justify="left", wraplength=S(380))
         self.wf_path.pack(fill="x", pady=(S(6), S(8)))
 
-        RButton(b, text="打开工作流文件夹", command=self._open_wf_dir, fill=CARD2, fg=TXT,
-                outer=CARD, font=f(9), pady=6, stretch=True).pack(fill="x")
+        btns = tk.Frame(b, bg=CARD)
+        btns.pack(fill="x")
+        self.wf_btns = btns
+        RButton(btns, text="打开工作流文件夹", command=self._open_wf_dir, fill=CARD2, fg=TXT,
+                outer=CARD, font=f(9), pady=6, stretch=True, minwidth=150).pack(
+            side="left", fill="x", expand=True)
+        RButton(btns, text="同步预设", command=self._sync_remote_workflows, fill=CARD2,
+                fg=TXT, outer=CARD, font=f(9), pady=6, stretch=True, minwidth=150).pack(
+            side="left", fill="x", expand=True, padx=(S(6), 0))
+
+    def _sync_remote_workflows(self):
+        """手动从 GitHub 检查并拉取云端预设（后台执行，失败回退本地内置）。"""
+        self.deploy.sync_workflows_remote(manual=True)
 
     def _refresh_workflows(self, verbose=False):
         """扫描 ComfyUI 工作流目录：显示数量与格式结论。"""

@@ -8,6 +8,7 @@ on:
       - '**/*.py'
       - 'schema/**'
       - 'tools/**'
+      - 'workflows/**'
       - '.gitattributes'
   push:
     branches: [main]
@@ -38,6 +39,8 @@ jobs:
         # 没人跑，红了半年没发现；不含在 check_repo 的四项里就等于没有。
         # kit 托管文件由 schema/kit.lock.json 豁免（它们归上游，改了就 KIT LOCK 红）。
         run: python tools/check_text.py
+      - name: Workflow preset index
+        run: python tools/update_workflow_index.py --check
       - name: PowerShell syntax
         # 本仓自有机检（发版时 发版.py 也会调）。规范要求自有检查必须进 CI。
         run: pwsh tools/check_ps.ps1

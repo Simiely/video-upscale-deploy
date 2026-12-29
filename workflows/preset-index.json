@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "path": "workflows/FlashVSR-放大2x-提速-有声.json",
+      "sha256": "e0f980c475a1e5726a019aeee4905a7212394b2e533d3df61d0414af5647e181",
+      "size": 18420
+    },
+    {
+      "path": "workflows/FlashVSR-放大2x-提速.json",
+      "sha256": "67eccceb94962795493a1837a1ff815fd3b12730df6797bf38818c9b07eb9e44",
+      "size": 18415
+    },
+    {
+      "path": "workflows/FlashVSR-放大3x-无音轨.json",
+      "sha256": "3cb6220c0fc234a347806bd44a8bab106c9f6d2e9b412ed95af94a0403c43f9d",
+      "size": 19296
+    },
+    {
+      "path": "workflows/FlashVSR-放大4x-画质优先.json",
+      "sha256": "b2677b5eec947ae91b75a3ecf806924eb87dd304ef56d6f836ce74cdd969954a",
+      "size": 18366
+    },
+    {
+      "path": "workflows/FlashVSR-长视频2x-自动分段.json",
+      "sha256": "079ae83386c6b4fac8496896fd6b201a60e3cd276e8f56eb32e3a58e5f18d1a2",
+      "size": 4288
+    },
+    {
+      "path": "workflows/Kandinsky/Kandinsky-ImageSR-2.0-4B-4倍放大.json",
+      "sha256": "983efc25aeefea1fae93b75be7f6f4e517fd1a4ec108b96d144319fbbb084af1",
+      "size": 49531
+    },
+    {
+      "path": "workflows/Kandinsky/Kandinsky-ImageSR-2.0-Flash-4倍放大.json",
+      "sha256": "3b4353c02480d09f6ba6d4f69cc10dd56b2b12e05a19d381ca0170f488bfb9c6",
+      "size": 5102
+    },
+    {
+      "path": "workflows/LTX-2.5/12G/LTX-2.5-FLF2V.json",
+      "sha256": "96b90cde74fd0b48ef80872105dfcf32c89b467a3fab85f94be5a0d882010d4a",
+      "size": 113331
+    },
+    {
+      "path": "workflows/LTX-2.5/12G/LTX-2.5-I2V.json",
+      "sha256": "f9b92ac699626ba2ea0935244b10825e91f5f25170975d4215e7886603fc4422",
+      "size": 133120
+    },
+    {
+      "path": "workflows/LTX-2.5/12G/LTX-2.5-T2V.json",
+      "sha256": "77c114bb217731ef0ff2b87bfb095cf30d6bae9b830b80f0ecc73ea1ed5cad2c",
+      "size": 121064
+    },
+    {
+      "path": "workflows/LTX-2.5/16G/LTX-2.5-FLF2V.json",
+      "sha256": "176b29644749108f48f5c7c4fc2561d6b1b2f3d6a56a9c32b887497c75856521",
+      "size": 54114
+    },
+    {
+      "path": "workflows/LTX-2.5/16G/LTX-2.5-I2V.json",
+      "sha256": "3a8191f7d138c31e8532045f3e14d8c443137e86c2816a987081904716e8af0c",
+      "size": 63236
+    },
+    {
+      "path": "workflows/LTX-2.5/16G/LTX-2.5-T2V.json",
+      "sha256": "47b172881b6821cc419430df6f5c61be86e518a783b962a50a2632dbf11fe771",
+      "size": 57773
+    },
+    {
+      "path": "workflows/MiniMax-H3-图生视频I2V.json",
+      "sha256": "c281ec9c07dda82c860850475762d7fc71579065d8e99ee443aab9e74f0a743f",
+      "size": 70439
+    },
+    {
+      "path": "workflows/MiniMax-H3-文生视频T2V.json",
+      "sha256": "44bae200e376a5bb906734a7ba5c5380854d978b0ed769993443bd67b0dc7542",
+      "size": 67025
+    },
+    {
+      "path": "workflows/SeedVR2-放大1080p-不卸VAE.json",
+      "sha256": "3fecaa14106caab25c5812a06e7971f3ecc218f9e341289433c1afb859c9ff16",
+      "size": 17241
+    },
+    {
+      "path": "workflows/SeedVR2-放大1080p-快速预览.json",
+      "sha256": "d1a1c9dd48d0cc761c500b1dac26350ef14cb51436c19e73ba0685feb2e35b52",
+      "size": 17194
+    },
+    {
+      "path": "workflows/SeedVR2-放大1080p-标准.json",
+      "sha256": "b802046ed42ac2e0674e3e4c753c1e3870c338bf2a826fb011a70dd7a7af15f9",
+      "size": 17541
+    },
+    {
+      "path": "workflows/SeedVR2-放大1080p-画质修复.json",
+      "sha256": "a7f41be6fccb1c6efd706641546295673aed2852e1cea42ed4e9b20feb179360",
+      "size": 26375
+    },
+    {
+      "path": "workflows/SeedVR2-放大1080p-省显存.json",
+      "sha256": "922e346f6c1b46c1613c26840d4bc1ef375b9823f19d87a0091d8a186e62d790",
+      "size": 23622
+    },
+    {
+      "path": "workflows/SeedVR2-放大2160p-4K极致.json",
+      "sha256": "f7a348eb5e84225a003a098ed2edcbbb04551eb58950dd9b2d9c5625be8e44fa",
+      "size": 17669
+    },
+    {
+      "path": "workflows/SeedVR2-放大HD-官方示例.json",
+      "sha256": "f61b90020969b5056cb815b1a539f7b8a041b5ce63d51a775275895ed6a2687a",
+      "size": 24935
+    },
+    {
+      "path": "workflows/Wan2.2/Wan2.2-5B-图生视频I2V.json",
+      "sha256": "d6292421999a20da152a204e68a69d2988148c0d1cb6e235a1632c3345b401bf",
+      "size": 15569
+    },
+    {
+      "path": "workflows/Wan2.2/Wan2.2-5B-文生视频T2V.json",
+      "sha256": "4df5192d149d90907118c289ef19594d1d1bab48f4feb028b3de67da838ba478",
+      "size": 15688
+    },
+    {
+      "path": "workflows/Wan2.2/Wan2.2-A14B-图生视频I2V.json",
+      "sha256": "716fc06e975710a06c910c729d5248aa6282ca39e8bf24ef2e9a950424fad908",
+      "size": 20987
+    },
+    {
+      "path": "workflows/Wan2.2/Wan2.2-A14B-文生视频T2V.json",
+      "sha256": "329c77fe2195bdb84052147b2d5fcf878728c1b25bafa4e58d57494041b3874c",
+      "size": 19013
+    },
+    {
+      "path": "workflows/ZImage/Z-Image-Turbo-INT8-文生图.json",
+      "sha256": "4a3fc30b5c1b50043243ec3e3cd51d23e6d9dcb2286221fc61dafd6ce41f9a88",
+      "size": 31147
+    }
+  ]
+}

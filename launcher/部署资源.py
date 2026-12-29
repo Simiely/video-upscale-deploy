@@ -196,14 +196,19 @@ def _model_folder_for_name(fn):
     return "未分类"
 
 
-def _dest_rel_for_source(src_root, path):
-    """仓库里的工作流文件 → 目标库内的相对路径（POSIX 斜杠）。"""
-    rel = os.path.relpath(path, src_root).replace(os.sep, "/")
-    parts = rel.split("/")
+def _dest_rel_from_workflow_rel(rel):
+    """workflows/ 内相对路径 → 目标库内相对路径（POSIX 斜杠）。"""
+    parts = rel.replace("\\", "/").strip("/").split("/")
     if len(parts) > 1:
         folder = MODEL_FOLDER_ALIASES.get(parts[0], parts[0])
         return "/".join([folder] + parts[1:])
     return "%s/%s" % (_model_folder_for_name(parts[0]), parts[0])
+
+
+def _dest_rel_for_source(src_root, path):
+    """仓库里的工作流文件 → 目标库内的相对路径（POSIX 斜杠）。"""
+    rel = os.path.relpath(path, src_root).replace(os.sep, "/")
+    return _dest_rel_from_workflow_rel(rel)
 
 
 def _is_link(path):
@@ -325,32 +330,47 @@ def _manifest_path(cfg):
     return os.path.join(comfy, "user", "default", ".launcher-workflows.json")
 
 
-def _load_manifest(path):
+def _load_manifest_state(path):
+    """返回 (files, sources)：files=相对路径→已铺模板 sha256，sources=来源 local/remote。"""
     if not path:
-        return {}
+        return {}, {}
+    files, sources = {}, {}
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
-        files = data.get("files") if isinstance(data, dict) else None
-        if isinstance(files, dict):
-            return {str(k): str(v) for k, v in files.items()}
+        raw_files = data.get("files") if isinstance(data, dict) else None
+        if isinstance(raw_files, dict):
+            files = {str(k): str(v) for k, v in raw_files.items()}
+        raw_sources = data.get("sources") if isinstance(data, dict) else None
+        if isinstance(raw_sources, dict):
+            sources = {str(k): str(v) for k, v in raw_sources.items()
+                       if str(v) in ("local", "remote")}
     except (OSError, ValueError):
         pass              # 文件缺失或 JSON 损坏：按空 manifest 处理，下次同步重新记录
-    return {}
+    return files, sources
 
 
-def _save_manifest(path, files):
+def _load_manifest(path):
+    return _load_manifest_state(path)[0]
+
+
+def _save_manifest_state(path, files, sources):
     if not path:
         return
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"version": 1, "files": files}, fh,
+            json.dump({"version": 2, "files": files, "sources": sources}, fh,
                       ensure_ascii=False, indent=2)
         os.replace(tmp, path)
     except OSError:
         pass              # manifest 写失败不影响已铺出的文件，下次按未记录重新判断
+
+
+def _save_manifest(path, files):
+    """兼容旧调用：没有来源信息时整体按本地模板记录。"""
+    _save_manifest_state(path, files, {k: "local" for k in files})
 
 
 def _sync_workflows(cfg, respect_deletions):
@@ -374,7 +394,7 @@ def _sync_workflows(cfg, respect_deletions):
     if not dst:
         return 0, 0, 0, "无法创建工作流目录"
     mpath = _manifest_path(cfg)
-    manifest = _load_manifest(mpath)
+    manifest, sources = _load_manifest_state(mpath)
     copied = updated = skipped = 0
     for rel, path in sorted(_bundled_workflow_items(cfg).items()):
         target = os.path.join(dst, *rel.split("/"))
@@ -392,6 +412,7 @@ def _sync_workflows(cfg, respect_deletions):
                 shutil.copy2(path, target)
                 copied += 1
                 manifest[rel] = new_hash
+                sources[rel] = "local"
             except OSError as exc:
                 return copied, updated, skipped, "复制失败：%s（%s）" % (rel, exc)
             continue
@@ -401,15 +422,19 @@ def _sync_workflows(cfg, respect_deletions):
             except OSError:
                 cur_hash = ""
             if cur_hash == old_hash and cur_hash != new_hash:
+                if respect_deletions and sources.get(rel) == "remote":
+                    skipped += 1      # 云端已同步过，不被本地旧包反向降级
+                    continue
                 try:
                     shutil.copy2(path, target)
                     updated += 1
                     manifest[rel] = new_hash
+                    sources[rel] = "local"
                 except OSError as exc:
                     return copied, updated, skipped, "更新失败：%s（%s）" % (rel, exc)
                 continue
         skipped += 1                  # 用户原件 / 用户改过的版本：一律保留
-    _save_manifest(mpath, manifest)
+    _save_manifest_state(mpath, manifest, sources)
     return copied, updated, skipped, "工作流目录：%s" % dst
 
 

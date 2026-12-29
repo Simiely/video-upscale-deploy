@@ -121,6 +121,9 @@ def main():
     check("份" in app.wf_sum.cget("text"), "工作流摘要已填充：%s" % app.wf_sum.cget("text"))
     check(app.wf_path.cget("text").endswith(("workflows", "workflow-library")),
           "工作流目录路径正确")
+    wf_btns = list(getattr(app, "wf_btns", None).winfo_children()) if getattr(app, "wf_btns", None) else []
+    check(len(wf_btns) == 2 and all(w.winfo_width() >= w._w0 for w in wf_btns),
+          "工作流卡两个按钮（打开 / 同步预设）无文字裁切")
 
     check(app._deploy_sum is not None and app._deploy_sum.cget("text").startswith("就绪"),
           "环境摘要已填充：%s" % (app._deploy_sum.cget("text") if app._deploy_sum else ""))
