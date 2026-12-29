@@ -1,7 +1,7 @@
 {
   "id": "4ade4788-5595-4741-9971-0f4eb6853b9f",
   "revision": 0,
-  "last_node_id": 24,
+  "last_node_id": 25,
   "last_link_id": 44,
   "nodes": [
     {
@@ -38,7 +38,7 @@
         }
       ],
       "widgets_values": [
-        "blue_gold_macaw.png",
+        "example.png",
         "image"
       ],
       "widgets_values_named": {
@@ -235,6 +235,31 @@
         "source_stats": "per_frame",
         "unet_name": "Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors",
         "vae_name": "ae.safetensors"
+      }
+    },
+    {
+      "id": 25,
+      "type": "MarkdownNote",
+      "title": "★ 使用说明（4070S 12G 核对版 · 2026-12-29）",
+      "mode": 0,
+      "pos": [
+        -1550,
+        80
+      ],
+      "size": [
+        560,
+        1000
+      ],
+      "flags": {},
+      "order": 6,
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [
+        "# ★ 使用说明（4070S 12G 核对版 · 2026-12-29）\n\n## ⚡ 先改这里（常用修改项）\n\n> 只改下面几步就能跑；每个节点 / 条目作用见后半部分。\n\n1. 左侧 `LoadImage` 上传/选择要放大的图片；默认已由缺失的 `blue_gold_macaw.png` 改为本机存在的最小示例 `example.png`（跑自己的图请换掉）。\n2. 中间 `Kandinsky ImageSR 2.0 Upscale` 子图节点（节点 24）是 4 倍放大核心；外层参数可改倍率/分块，双击可进入子图看内部。\n3. 点 Run；`SaveImage` 存到 `E:\\VideoUpscale\\output\\`（前缀 `utility_kandinsky_imagesr_2_0_upscale_image`）；`ImageCompare` 可对比原图与结果。\n\n## 状态\n⚠️ **本机暂缺权重，当前不能直接跑**。缺：`models/diffusion_models/Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors`（约 4.00 GB）。已就绪：`ae.safetensors` VAE、Kandinsky 节点、公共图片 VAE。\n\n## 节点 / 条目作用\n| 节点 | 作用 | 说明 |\n|---|---|---|\n| LoadImage（3） | 输入待放大原图 | **上传/选择自己的图** |\n| Kandinsky ImageSR 2.0 Upscale 子图（24） | 放大核心：4B UNET + FLUX.1 VAE + 调度器 + 采样 + 分块 + 色彩迁移 | 内部 `UNETLoader` 需 `Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors`；`VAELoader` 用 `ae.safetensors` |\n| ImageCompare（21） | 原图/放大图对比 | 仅显示 |\n| SaveImage（20） | 保存放大图 | 前缀 `utility_kandinsky_imagesr_2_0_upscale_image` |\n| 原官方 MarkdownNote（22、23） | 官方模板说明与模型下载链接 | 仅阅读 |\n\n## 备注\n- 无法运行的原因只有 4B 主权重缺失；补好权重放到 `models\\diffusion_models\\` 后即可按上面步骤跑。\n- 4B 模型比较吃显存/时间；先拿小图测试，或把内部分块开启。\n"
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "MarkdownNote"
       }
     }
   ],

@@ -1,0 +1,716 @@
+{
+  "last_node_id": 8,
+  "last_link_id": 8,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "LoadVideo",
+      "pos": [
+        40,
+        0
+      ],
+      "size": [
+        280,
+        230
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "file",
+          "type": "COMBO",
+          "widget": {
+            "name": "file"
+          },
+          "link": null
+        },
+        {
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "widget": {
+            "name": "upload"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.3.68",
+        "Node name for S&R": "LoadVideo"
+      },
+      "widgets_values": [
+        "test_720p_2s.mp4",
+        "image"
+      ],
+      "title": "① 输入视频（input 目录 / 点上传）"
+    },
+    {
+      "id": 2,
+      "type": "GetVideoComponents",
+      "pos": [
+        360,
+        0
+      ],
+      "size": [
+        190,
+        66
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            2
+          ]
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            3
+          ]
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.3.68",
+        "Node name for S&R": "GetVideoComponents"
+      },
+      "widgets_values": [],
+      "title": "拆帧 / 抽音频（不用动）"
+    },
+    {
+      "id": 3,
+      "type": "SeedVR2LoadDiTModel",
+      "pos": [
+        40,
+        320
+      ],
+      "size": [
+        310,
+        202
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "torch_compile_args",
+          "type": "TORCH_COMPILE_ARGS",
+          "link": null
+        },
+        {
+          "name": "model",
+          "type": "COMBO",
+          "widget": {
+            "name": "model"
+          },
+          "link": null
+        },
+        {
+          "name": "device",
+          "type": "COMBO",
+          "widget": {
+            "name": "device"
+          },
+          "link": null
+        },
+        {
+          "name": "blocks_to_swap",
+          "type": "INT",
+          "widget": {
+            "name": "blocks_to_swap"
+          },
+          "link": null
+        },
+        {
+          "name": "swap_io_components",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "swap_io_components"
+          },
+          "link": null
+        },
+        {
+          "name": "offload_device",
+          "type": "COMBO",
+          "widget": {
+            "name": "offload_device"
+          },
+          "link": null
+        },
+        {
+          "name": "cache_model",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "cache_model"
+          },
+          "link": null
+        },
+        {
+          "name": "attention_mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "attention_mode"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SEEDVR2_DIT",
+          "type": "SEEDVR2_DIT",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "aux_id": "ainvfx/ComfyUI-SeedVR2_VideoUpscaler",
+        "ver": "690cc39379c1481159ddd451368dbf2295930fc6",
+        "Node name for S&R": "SeedVR2LoadDiTModel"
+      },
+      "widgets_values": [
+        "seedvr2_ema_3b_fp8_e4m3fn.safetensors",
+        "cuda:0",
+        24,
+        false,
+        "cpu",
+        false,
+        "sdpa"
+      ],
+      "title": "② DiT 模型（显存档在 blocks_to_swap）"
+    },
+    {
+      "id": 4,
+      "type": "SeedVR2LoadVAEModel",
+      "pos": [
+        40,
+        560
+      ],
+      "size": [
+        313,
+        298
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "torch_compile_args",
+          "type": "TORCH_COMPILE_ARGS",
+          "link": null
+        },
+        {
+          "name": "model",
+          "type": "COMBO",
+          "widget": {
+            "name": "model"
+          },
+          "link": null
+        },
+        {
+          "name": "device",
+          "type": "COMBO",
+          "widget": {
+            "name": "device"
+          },
+          "link": null
+        },
+        {
+          "name": "encode_tiled",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "encode_tiled"
+          },
+          "link": null
+        },
+        {
+          "name": "encode_tile_size",
+          "type": "INT",
+          "widget": {
+            "name": "encode_tile_size"
+          },
+          "link": null
+        },
+        {
+          "name": "encode_tile_overlap",
+          "type": "INT",
+          "widget": {
+            "name": "encode_tile_overlap"
+          },
+          "link": null
+        },
+        {
+          "name": "decode_tiled",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "decode_tiled"
+          },
+          "link": null
+        },
+        {
+          "name": "decode_tile_size",
+          "type": "INT",
+          "widget": {
+            "name": "decode_tile_size"
+          },
+          "link": null
+        },
+        {
+          "name": "decode_tile_overlap",
+          "type": "INT",
+          "widget": {
+            "name": "decode_tile_overlap"
+          },
+          "link": null
+        },
+        {
+          "name": "tile_debug",
+          "type": "COMBO",
+          "widget": {
+            "name": "tile_debug"
+          },
+          "link": null
+        },
+        {
+          "name": "offload_device",
+          "type": "COMBO",
+          "widget": {
+            "name": "offload_device"
+          },
+          "link": null
+        },
+        {
+          "name": "cache_model",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "cache_model"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SEEDVR2_VAE",
+          "type": "SEEDVR2_VAE",
+          "links": [
+            6
+          ]
+        }
+      ],
+      "properties": {
+        "aux_id": "ainvfx/ComfyUI-SeedVR2_VideoUpscaler",
+        "ver": "690cc39379c1481159ddd451368dbf2295930fc6",
+        "Node name for S&R": "SeedVR2LoadVAEModel"
+      },
+      "widgets_values": [
+        "ema_vae_fp16.safetensors",
+        "cuda:0",
+        true,
+        1024,
+        64,
+        true,
+        768,
+        64,
+        "false",
+        "cpu",
+        false
+      ],
+      "title": "② VAE 模型（分块开关在这）"
+    },
+    {
+      "id": 5,
+      "type": "SeedVR2VideoUpscaler",
+      "pos": [
+        640,
+        0
+      ],
+      "size": [
+        270,
+        386
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 2
+        },
+        {
+          "name": "dit",
+          "type": "SEEDVR2_DIT",
+          "link": 5
+        },
+        {
+          "name": "vae",
+          "type": "SEEDVR2_VAE",
+          "link": 6
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "name": "resolution",
+          "type": "INT",
+          "widget": {
+            "name": "resolution"
+          },
+          "link": null
+        },
+        {
+          "name": "max_resolution",
+          "type": "INT",
+          "widget": {
+            "name": "max_resolution"
+          },
+          "link": null
+        },
+        {
+          "name": "batch_size",
+          "type": "INT",
+          "widget": {
+            "name": "batch_size"
+          },
+          "link": null
+        },
+        {
+          "name": "uniform_batch_size",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "uniform_batch_size"
+          },
+          "link": null
+        },
+        {
+          "name": "color_correction",
+          "type": "COMBO",
+          "widget": {
+            "name": "color_correction"
+          },
+          "link": null
+        },
+        {
+          "name": "temporal_overlap",
+          "type": "INT",
+          "widget": {
+            "name": "temporal_overlap"
+          },
+          "link": null
+        },
+        {
+          "name": "prepend_frames",
+          "type": "INT",
+          "widget": {
+            "name": "prepend_frames"
+          },
+          "link": null
+        },
+        {
+          "name": "input_noise_scale",
+          "type": "FLOAT",
+          "widget": {
+            "name": "input_noise_scale"
+          },
+          "link": null
+        },
+        {
+          "name": "latent_noise_scale",
+          "type": "FLOAT",
+          "widget": {
+            "name": "latent_noise_scale"
+          },
+          "link": null
+        },
+        {
+          "name": "offload_device",
+          "type": "COMBO",
+          "widget": {
+            "name": "offload_device"
+          },
+          "link": null
+        },
+        {
+          "name": "enable_debug",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "enable_debug"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            7
+          ]
+        }
+      ],
+      "properties": {
+        "aux_id": "ainvfx/ComfyUI-SeedVR2_VideoUpscaler",
+        "ver": "690cc39379c1481159ddd451368dbf2295930fc6",
+        "Node name for S&R": "SeedVR2VideoUpscaler"
+      },
+      "widgets_values": [
+        42,
+        1024,
+        1080,
+        0,
+        9,
+        true,
+        "lab",
+        3,
+        0,
+        0,
+        0,
+        "cpu",
+        false
+      ],
+      "title": "③ 放大核心参数"
+    },
+    {
+      "id": 6,
+      "type": "CreateVideo",
+      "pos": [
+        950,
+        0
+      ],
+      "size": [
+        270,
+        78
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 7
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 3
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            8
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.3.68",
+        "Node name for S&R": "CreateVideo"
+      },
+      "widgets_values": [
+        30
+      ],
+      "title": "合帧成视频（不用动）"
+    },
+    {
+      "id": 7,
+      "type": "SaveVideo",
+      "pos": [
+        1260,
+        0
+      ],
+      "size": [
+        270,
+        250
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 8
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        },
+        {
+          "name": "format",
+          "type": "COMBO",
+          "widget": {
+            "name": "format"
+          },
+          "link": null
+        },
+        {
+          "name": "codec",
+          "type": "COMBO",
+          "widget": {
+            "name": "codec"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.3.68",
+        "Node name for S&R": "SaveVideo"
+      },
+      "widgets_values": [
+        "video/seedvr2",
+        "auto",
+        "auto"
+      ],
+      "title": "④ 输出 → output\\video"
+    },
+    {
+      "id": 8,
+      "type": "MarkdownNote",
+      "title": "★ 使用说明（4070S 12G 核对版 · 2026-12-29）",
+      "pos": [
+        1610.0,
+        0.0
+      ],
+      "size": [
+        560,
+        1000
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "bgcolor": "#000",
+      "color": "#222",
+      "widgets_values": [
+        "# ★ 使用说明（4070S 12G 核对版 · 2026-12-29）\n\n## ⚡ 先改这里（常用修改项）\n\n> 只改下面几步就能跑；每个节点 / 条目作用见后半部分。\n\n1. 「① 输入视频」：选/上传视频；默认示例已改为本机存在的 `test_720p_2s.mp4`。\n2. 保持默认：`blocks_to_swap=24`、`swap_io_components=False`、`batch_size=9`、`resolution=1024`、`max_resolution=1080`、`temporal_overlap=3`、VAE 编解码分块 True/True。\n3. Run；输出 `E:\\VideoUpscale\\output\\video\\seedvr2_*.mp4`。\n\n## 状态\n✅ **就绪，可直接跑**：速度优先的 1080p 预览档。\n\n## 节点 / 条目作用\n| 节点 | 作用 | 关键项 |\n|---|---|---|\n| ① LoadVideo | 读取输入视频（从 `ComfyUI\\input` 选文件，或点节点上传） | `file`：输入文件名；默认示例已换成本机存在的文件，**跑自己的素材请改它** |\n| 拆帧 / 抽音频（GetVideoComponents） | 把视频拆成逐帧图像、音频和 fps | 不用动；fps/音频会自动接到「合帧成视频」节点 |\n| ② SeedVR2LoadDiTModel | 加载 SeedVR2 3B FP8 主模型 | `model=seedvr2_ema_3b_fp8_e4m3fn.safetensors`；`blocks_to_swap` 显存换出层数；`swap_io_components` 是否连输入输出组件一起换出；`offload_device=cpu`；`cache_model` 常驻缓存；`attention_mode=sdpa` |\n| ② SeedVR2LoadVAEModel | 加载 VAE（`ema_vae_fp16.safetensors`） | `encode_tiled`/`decode_tiled` 编解码分块开关；`encode_tile_size`、`decode_tile_size` 和 overlap 控制分块大小；`offload_device` 为 `cpu` 或 `none`（none=不搬到 CPU） |\n| ③ SeedVR2VideoUpscaler | 放大核心 | `seed` 种子；`resolution` 目标短边像素（1080=输出短边约 1080p，自动保持宽高比）；`max_resolution=0` 表示不额外限制上限；`batch_size` 一次算几帧（保持 **4n+1**，如 5/9/21/33）；`uniform_batch_size=True`；`color_correction=lab`；`temporal_overlap` 段间重叠帧；`enable_debug` 调试开关 |\n| 合帧成视频（CreateVideo） | 用处理后的帧 + 原音频 + 源 fps 合成视频 | 不用动 |\n| ④ SaveVideo | 保存成片 | `filename_prefix=video/seedvr2`，输出在 `E:\\VideoUpscale\\output\\video\\seedvr2_*.mp4` |\n\n## 12G 备注\n- 本档 `resolution=1024`、`batch_size=9`，适合先看效果；画质和稳定优先时再用 `标准` 或 `省显存` 档重跑。\n"
+      ],
+      "widgets_values_named": {
+        "text": "## SeedVR2 放大 · 怎么用（三步）\n\n**① 输入** —— 「① 输入视频」：把视频放进 `ComfyUI\\input\\` 后把 `file` 改成文件名，或点节点上传\n**② 参数** —— 档位已调好，通常只改「③ 放大核心」的 `resolution`（目标短边）\n**③ 运行** —— Run；成片在 `ComfyUI\\output\\video\\seedvr2_*.mp4`（启动器指到 E://VideoUpscale//output）\n\n| 参数 | 本画布值 | 说明 |\n|---|---|---|\n| `resolution` | 1024 | 目标分辨率（自动保持宽高比） |\n| `max_resolution` | 1080 | 分辨率上限 |\n| `batch_size` | 9 | 一次算几帧：越大越快、越吃显存 |\n| `blocks_to_swap` (DiT) | 24 | 显存换出层数：越大越省显存、越慢 |\n| `cache_model` (DiT) | False | DiT 常驻缓存 |\n| `encode/decode_tiled` (VAE) | True / True | VAE 分块开关与块大小 |\n| `temporal_overlap` | 3 | 段间重叠帧，防接缝 |\n| `seed` | 42 | 固定 |\n\n**本档定位**：出活快：batch 9 / overlap 64，先看效果再决定上哪档\n\n**注意**：SeedVR2 走画质路线，比 FlashVSR 慢得多（分钟到十几分钟级）；显存顶不住先换「省显存」档。"
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "VIDEO"
+    ],
+    [
+      2,
+      2,
+      0,
+      5,
+      0,
+      "IMAGE"
+    ],
+    [
+      3,
+      2,
+      1,
+      6,
+      1,
+      "AUDIO"
+    ],
+    [
+      4,
+      2,
+      2,
+      6,
+      2,
+      "FLOAT"
+    ],
+    [
+      5,
+      3,
+      0,
+      5,
+      1,
+      "SEEDVR2_DIT"
+    ],
+    [
+      6,
+      4,
+      0,
+      5,
+      2,
+      "SEEDVR2_VAE"
+    ],
+    [
+      7,
+      5,
+      0,
+      6,
+      0,
+      "IMAGE"
+    ],
+    [
+      8,
+      6,
+      0,
+      7,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}

@@ -1,7 +1,7 @@
 {
   "id": "9ae6082b-c7f4-433c-9971-7a8f65a3ea65",
   "revision": 0,
-  "last_node_id": 61,
+  "last_node_id": 62,
   "last_link_id": 75,
   "nodes": [
     {
@@ -158,6 +158,31 @@
         "secondTabWidth": 65
       },
       "widgets_values": []
+    },
+    {
+      "id": 62,
+      "type": "MarkdownNote",
+      "title": "★ 使用说明（4070S 12G 核对版 · 2026-12-29）",
+      "mode": 0,
+      "pos": [
+        -1040,
+        200
+      ],
+      "size": [
+        560,
+        1000
+      ],
+      "flags": {},
+      "order": 3,
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [
+        "# ★ 使用说明（4070S 12G 核对版 · 2026-12-29）\n\n## ⚡ 先改这里（常用修改项）\n\n> 只改下面几步就能跑；每个节点 / 条目作用见后半部分。\n\n1. 双击画布中间子图 `Text to Image (Z-Image-Turbo)`（节点 57）进入内部。\n2. 在 `CLIPTextEncode` 改英文提示词（默认是黑白时尚肖像示例）；在 `EmptySD3LatentImage` 改宽/高（默认 1024×1024）。\n3. `KSampler` 默认 8 步 / CFG 1 / `res_multistep` / `simple`；`ModelSamplingAuraFlow` Shift=3；`VAEDecode` 解码后返回外层。\n4. 点 Run；外层 `SaveImage`（9）保存到 `E:\\VideoUpscale\\output\\`（前缀 `z-image-turbo`）。\n\n## 状态\n⚠️ **本机暂缺 2 个权重，当前不能直接跑**。缺：`models/diffusion_models/z_image_turbo_int8_convrot.safetensors`（6.20 GB）、`models/text_encoders/qwen_3_4b_fp8_mixed.safetensors`（5.63 GB）。已就绪：`ae.safetensors` VAE 与 ComfyUI 节点。\n\n## 节点 / 条目作用\n| 节点 | 作用 | 怎么动 |\n|---|---|---|\n| Text to Image (Z-Image-Turbo) 子图（57） | 文生图核心入口 | 双击进入内部 |\n| SaveImage（9） | 保存生成图片 | 前缀 `z-image-turbo` |\n| 原官方 MarkdownNote（35，Model link） | 官方模型链接/说明 | 仅阅读 |\n\n### 双击子图内部主要条目\n- `UNETLoader` `z_image_turbo_int8_convrot.safetensors`（Z-Image Turbo INT8 主模型）\n- `CLIPLoader` `qwen_3_4b_fp8_mixed.safetensors`（文本编码器，type=lumina2）\n- `VAELoader` `ae.safetensors`\n- `CLIPTextEncode` 正向提示词；`ConditioningZeroOut` 负向条件清零；`EmptySD3LatentImage` 宽/高/批量\n- `ModelSamplingAuraFlow`（shift=3）→ `KSampler`（8 步、CFG 1、res_multistep）→ `VAEDecode`\n\n## 备注\n- 当前唯一阻塞是两份权重缺失；补齐后放到对应 `models\\diffusion_models\\` 与 `models\\text_encoders\\` 即可运行。\n- 默认 1024×1024、8 步；出图不理想可改提示词、seed 或宽高（保持 64 的倍数）。\n"
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "MarkdownNote"
+      }
     }
   ],
   "links": [

@@ -1,0 +1,91 @@
+{
+  "last_node_id": 2,
+  "last_link_id": 0,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "WBLongVideoUpscale",
+      "pos": [
+        60,
+        120
+      ],
+      "size": [
+        560,
+        330
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": []
+        },
+        {
+          "name": "路径",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "WBLongVideoUpscale"
+      },
+      "widgets_values": [
+        "E:\\VideoUpscale\\input\\e2e-test-2s.mp4",
+        141,
+        0,
+        0,
+        0,
+        2,
+        "tiny-long",
+        true,
+        true,
+        123456789,
+        true
+      ],
+      "title": "长视频分段放大（路径改成你的视频）"
+    },
+    {
+      "id": 2,
+      "type": "MarkdownNote",
+      "title": "★ 使用说明（4070S 12G 核对版 · 2026-12-29）",
+      "pos": [
+        700.0,
+        120.0
+      ],
+      "size": [
+        560,
+        1000
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "bgcolor": "#000",
+      "color": "#222",
+      "widgets_values": [
+        "# ★ 使用说明（4070S 12G 核对版 · 2026-12-29）\n\n## ⚡ 先改这里（常用修改项）\n\n> 只改下面几步就能跑；每个节点 / 条目作用见后半部分。\n\n1. 点「长视频分段放大（路径改成你的视频）」节点，把第 1 个参数 `video` 改成你的视频**完整路径**（默认示例 `E:\\VideoUpscale\\input\\e2e-test-2s.mp4` 只是占位）。\n2. 其余参数默认：`cap=141`（每段最多帧数）、`max_segments=0`（0=全片）、`head=0`、`tail=0`、`scale=2`、`mode=tiny-long`、`tiled_vae=True`、`tiled_dit=True`、`seed=123456789`、`keep_segments=True`。\n3. 点 Run：内部自动按段切 → 逐段放大 → 无损拼接；先想看效果可把 `max_segments` 设成 1 或 2。\n\n## 状态\n✅ **就绪，可直接跑**：模型、节点齐全；节点内部自动分段放大并用 ffmpeg 拼接，适合长视频。\n\n## 节点 / 条目作用\n| 参数 | 作用 | 建议 |\n|---|---|---|\n| `WBLongVideoUpscale` 单节点 | 一站式长视频 2x 放大 | 只需改第一个 `video` 路径，其余保持默认 |\n| `video` | 输入视频完整路径 | **必改** |\n| `cap` | 每段帧数上限（21~400） | 默认 141；段太大更吃内存 |\n| `max_segments` | 最多处理几段 | 0=全片；先试效果可设 1~2 |\n| `head` / `tail` | 每段首尾额外多算的帧数 | 默认 0，保持 0 即可 |\n| `scale` | 倍率 | 默认 2 |\n| `mode` | FlashVSR 模式 | `tiny-long` 稳定 |\n| `tiled_vae` / `tiled_dit` | 分块省显存开关 | 12G **两个都保持 True** |\n| `seed` | 随机种子 | 默认即可 |\n| `keep_segments` | 是否保留分段中间文件 | True 可在中断后接着跑；确认完成后可清理 |\n\n## 备注\n- 成片由节点自动写出，默认在输出目录 `E:\\VideoUpscale\\output\\upscaled\\` 下；中断可重跑并沿用 `keep_segments` 的中间文件。\n- 几分钟短片直接用 `FlashVSR-放大2x-提速.json` 更快；长视频才用本图。\n"
+      ],
+      "widgets_values_named": {
+        "text": "## 长视频 2x · 自动分段（单节点全包）\n\n把 `video` 改成你的视频**完整路径**，直接 Run：内部自动按段切 → 逐段放大 → ffmpeg 无损拼接。\n\n| 参数 | 本画布值 | 说明 |\n|---|---|---|\n| `cap` | 141 | 每段帧数上限 —— 整段进内存会崩，就是靠它分段 |\n| `scale` | 2 | 倍率 |\n| `mode` | tiny-long | 分段用 tiny-long |\n| `max_segments` | 0 | 0 = 全片；想先试效果可调小 |\n| `head` / `tail` | 0 / 0 | 每段首尾各多算几帧防接缝，保持 0 即可 |\n| `keep_segments` | True | 保留分段中间产物，中断能接着跑 |\n\n适合**几十分钟级**长视频；几分钟的短片直接用「FlashVSR-放大2x-提速」那张更快。"
+      }
+    }
+  ],
+  "links": [],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 1.0,
+      "offset": [
+        0,
+        0
+      ]
+    }
+  },
+  "version": 0.4
+}

@@ -675,22 +675,22 @@
     {
       "id": 17,
       "type": "MarkdownNote",
-      "title": "说明",
+      "title": "★ 使用说明（4070S 12G 核对版 · 2026-12-29）",
       "mode": 0,
       "pos": [
         -650,
         370
       ],
       "size": [
-        360,
-        430
+        560,
+        1000
       ],
       "flags": {},
       "order": 17,
       "inputs": [],
       "outputs": [],
       "widgets_values": [
-        "## Wan 2.2 A14B · Q4_K_M GGUF + 4 步加速 LoRA\n\n- 类型：文生视频 T2V（本机 12GB 显存定位）\n- 模型：`models/unet/Wan2.2-T2V-A14B-{High,Low}Noise-Q4_K_M.gguf`（需 ComfyUI-GGUF 节点）\n- LoRA：`models/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_{high,low}_noise.safetensors`\n- 文本编码器：`models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors`\n- VAE：`models/vae/wan_2.1_vae.safetensors`\n\n### 12GB 显存建议\n- 默认 832×480、81 帧、4 步、CFG 1.0；想更快可降到 640×480 或 49 帧。\n- 高/低噪声两个专家会依次上卡，其余卸载到内存（本机 64GB 足够）。\n- 想要更长/更高清：先出 480p，再用 FlashVSR / SeedVR2 工作流超分。\n- 关闭 4 步 LoRA 时：步数改 20、CFG 3.5、split 10（速度会慢很多）。"
+        "# ★ 使用说明（4070S 12G 核对版 · 2026-12-29）\n\n## ⚡ 先改这里（常用修改项）\n\n> 只改下面几步就能跑；每个节点 / 条目作用见后半部分。\n\n1. 在「正向提示词」节点（节点 9）把英文/中文提示词改成本次想生成的内容；「负向提示词」（节点 10）保持默认即可。\n2. 在「画幅与时长（832×480 · 81 帧 ≈ 5 秒）」节点（节点 11，`EmptyHunyuanLatentVideo`）改 `width / height / length / batch_size`；默认 832×480、81 帧、1。\n3. 点 Run；成片在 `E:\\VideoUpscale\\output\\video\\wan2.2_A14B_t2v_*.mp4`（16fps，约 5 秒）。\n\n## 状态\n✅ **本机已实测通过**（2026-12-29）：默认 832×480 / 81 帧 / 4 步 / CFG 1.0，Prompt executed **149.71 秒**，输出 1.84MB。\n\n## 节点 / 条目作用\n| 节点 | 作用 | 怎么动 |\n|---|---|---|\n| 1 CLIPLoader（文本编码器 UMT5-XXL） | 加载 `umt5_xxl_fp8_e4m3fn_scaled.safetensors` | 不用动 |\n| 2 VAELoader（Wan 2.1 VAE） | 加载 `wan_2.1_vae.safetensors`，解码画面 | 不用动 |\n| 3 / 4 / 5 高噪声分支 | `Wan2.2-T2V-A14B-HighNoise-Q4_K_M.gguf` + 高噪声 4 步 LoRA + `ModelSamplingSD3` Shift 5.0 | 不用动；高噪声负责前 0→2 步 |\n| 6 / 7 / 8 低噪声分支 | `Wan2.2-T2V-A14B-LowNoise-Q4_K_M.gguf` + 低噪声 4 步 LoRA + Shift 5.0 | 不用动；低噪声负责后 2→4 步 |\n| 9 正向提示词 | 写你想要的画面/运动/镜头 | **主要修改这里**；中文也可，英文效果更稳 |\n| 10 负向提示词 | 不想要的内容（默认中文负向词） | 一般不改 |\n| 11 EmptyHunyuanLatentVideo | 生成空 latent，决定画幅与帧数 | `width/height` 推荐 832×480 或 640×368；`length` 推荐 81（或 49），尽量 4n+1 |\n| 12 KSamplerAdvanced（第1段高噪声） | 0→2 步加噪采样，CFG 1.0、Euler、simple、seed 261225 | 不用动；出图不理想可换 seed |\n| 13 KSamplerAdvanced（第2段低噪声） | 接高噪声 leftover，2→4 步去噪 | 不用动 |\n| 14 VAEDecode | 把 latent 解码成帧 | 不用动 |\n| 15 CreateVideo | 合成 16fps 视频 | 帧率默认 16，与模型匹配；不要随意改高 |\n| 16 SaveVideo | 保存到 `output/video/wan2.2_A14B_t2v_*` | 可改 `filename_prefix` |\n\n## 12G 显存与模型备注\n- 本机实测峰值约 **9.7 GB / 12.28 GB**；两个专家依次上卡（每个约 3.8GB 留显存、5.5GB 放内存），64GB 内存够用。\n- 想更快/更稳：画幅降到 640×368 或 640×480，帧数 49；并关闭其他占显卡程序。\n- 模型：`models/unet/Wan2.2-T2V-A14B-{High,Low}Noise-Q4_K_M.gguf`；LoRA：`models/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_{high,low}_noise.safetensors`；文本编码器 `umt5_xxl_fp8_e4m3fn_scaled.safetensors`；VAE `wan_2.1_vae.safetensors`。\n- 默认 4 步是 4 步 LoRA 的配置（Euler simple / CFG 1.0 / Shift 5.0）；如果关闭 LoRA，需另调步数/CFG，不建议新手改。\n- 无音频；想要更高清可拿成片再用 FlashVSR / SeedVR2 放大。想要更长/更高清：先出 480p，再用 FlashVSR / SeedVR2 工作流超分。\n"
       ],
       "properties": {
         "cnr_id": "comfy-core",

@@ -475,7 +475,6 @@
           "type": "CONDITIONING",
           "slot_index": 0,
           "links": [
-            11,
             12,
             17
           ]
@@ -493,7 +492,9 @@
           "name": "latent",
           "type": "LATENT",
           "slot_index": 2,
-          "links": []
+          "links": [
+            11
+          ]
         }
       ],
       "widgets_values": [
@@ -760,22 +761,22 @@
     {
       "id": 18,
       "type": "MarkdownNote",
-      "title": "说明",
+      "title": "★ 使用说明（4070S 12G 核对版 · 2026-12-29）",
       "mode": 0,
       "pos": [
         -650,
         370
       ],
       "size": [
-        360,
-        430
+        560,
+        1000
       ],
       "flags": {},
       "order": 18,
       "inputs": [],
       "outputs": [],
       "widgets_values": [
-        "## Wan 2.2 A14B · Q4_K_M GGUF + 4 步加速 LoRA\n\n- 类型：图生视频 I2V（本机 12GB 显存定位）\n- 模型：`models/unet/Wan2.2-I2V-A14B-{High,Low}Noise-Q4_K_M.gguf`（需 ComfyUI-GGUF 节点）\n- LoRA：`models/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_{high,low}_noise.safetensors`\n- 文本编码器：`models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors`\n- VAE：`models/vae/wan_2.1_vae.safetensors`\n\n### 12GB 显存建议\n- 默认 832×480、81 帧、4 步、CFG 1.0；想更快可降到 640×480 或 49 帧。\n- 高/低噪声两个专家会依次上卡，其余卸载到内存（本机 64GB 足够）。\n- 想要更长/更高清：先出 480p，再用 FlashVSR / SeedVR2 工作流超分。\n- 关闭 4 步 LoRA 时：步数改 20、CFG 3.5、split 10（速度会慢很多）。"
+        "# ★ 使用说明（4070S 12G 核对版 · 2026-12-29）\n\n## ⚡ 先改这里（常用修改项）\n\n> 只改下面几步就能跑；每个节点 / 条目作用见后半部分。\n\n1. 在「首帧图片（在这里上传/选择）」节点（节点 11，LoadImage）点击上传/选择你的首帧图片；默认 `example.png` 只是占位示例。\n2. 在「正向提示词」节点（节点 9）写画面运动/镜头；「负向提示词」（节点 10）保持默认。\n3. 在「画幅与时长（832×480 · 81 帧 ≈ 5 秒）」节点（节点 12，`WanImageToVideo`）设置 `width / height / length / batch_size`（默认 832×480、81 帧、1）；画幅比例尽量与首帧图一致。\n4. 点 Run；成片在 `E:\\VideoUpscale\\output\\video\\wan2.2_A14B_i2v_*.mp4`（16fps，约 5 秒）。\n\n## 状态\n✅ **本机已实测通过**（2026-12-29）：默认 832×480 / 81 帧 / 4 步 / CFG 1.0，Prompt executed **148.36 秒**，输出 0.99MB。\n\n## 节点 / 条目作用\n| 节点 | 作用 | 怎么动 |\n|---|---|---|\n| 1 CLIPLoader（文本编码器 UMT5-XXL） | 加载 UMT5 文本编码器 | 不用动 |\n| 2 VAELoader（Wan 2.1 VAE） | 解码视频画面 | 不用动 |\n| 3 / 4 / 5 高噪声分支 | `Wan2.2-I2V-A14B-HighNoise-Q4_K_M.gguf` + 高噪声 LoRA + Shift 5.0 | 不用动 |\n| 6 / 7 / 8 低噪声分支 | `Wan2.2-I2V-A14B-LowNoise-Q4_K_M.gguf` + 低噪声 LoRA + Shift 5.0 | 不用动 |\n| 9 正向提示词 | 描述动作、镜头、氛围 | **主要修改这里** |\n| 10 负向提示词 | 不想要的内容 | 一般不改 |\n| 11 LoadImage（首帧图片） | 上传/选择首帧图；输出接到 `WanImageToVideo.start_image` | **必改图片**；图片会按 832×480 画幅缩放裁切 |\n| 12 WanImageToVideo | 把首帧图编码进 latent，并输出 positive / negative / latent | `width/height/length/batch_size` 在这里；它的 `latent` 输出（槽 2）应接 `KSamplerAdvanced.latent_image` |\n| 13 KSamplerAdvanced（第1段高噪声） | 0→2 步采样 | 不用动 |\n| 14 KSamplerAdvanced（第2段低噪声） | 2→4 步采样 | 不用动 |\n| 15 VAEDecode | latent 解码成帧 | 不用动 |\n| 16 CreateVideo | 合成 16fps 视频 | 不用动 |\n| 17 SaveVideo | 保存到 `output/video/wan2.2_A14B_i2v_*` | 可改前缀 |\n\n## 修复记录与 12G 备注\n- **已修复 I2V 关键连线**：原来 link 11 把 `WanImageToVideo.positive`（槽 0）接到 `KSamplerAdvanced.latent_image`，提交会报 `received_type(CONDITIONING) mismatch input_type(LATENT)`；现已改为 `[11, 12, 2, 13, 3, \"LATENT\"]`（槽 2 = latent），并在 `workflows/` 与 `workflow-library/` 同步修复、实测通过。若你旧画布还开着旧连线，请重新从工作流列表打开。\n- 12G 显存实测峰值约 9.7 GB / 12.28 GB；想更快可改 640×368 或 640×480、length 49；不要同时跑其他大模型。\n- 模型：`models/unet/Wan2.2-I2V-A14B-{High,Low}Noise-Q4_K_M.gguf`；LoRA：`models/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_{high,low}_noise.safetensors`；文本编码器 `umt5_xxl_fp8_e4m3fn_scaled.safetensors`；VAE `wan_2.1_vae.safetensors`。\n- 无音频；更高清可用 FlashVSR / SeedVR2 放大。\n"
       ],
       "properties": {
         "cnr_id": "comfy-core",
@@ -867,7 +868,7 @@
     [
       11,
       12,
-      0,
+      2,
       13,
       3,
       "LATENT"

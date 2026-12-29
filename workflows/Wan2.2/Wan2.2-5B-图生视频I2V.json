@@ -537,18 +537,18 @@
         10
       ],
       "size": [
-        480,
-        340
+        560,
+        1000
       ],
       "flags": {},
       "order": 4,
       "mode": 0,
       "inputs": [],
       "outputs": [],
-      "title": "Model Links",
+      "title": "★ 使用说明（4070S 12G 核对版 · 2026-12-29）",
       "properties": {},
       "widgets_values": [
-        "## Wan 2.2 TI2V-5B · 图生视频 I2V\n\n- 模型：`models/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors`\n- 文本编码器：`models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors`\n- VAE：`models/vae/wan2.2_vae.safetensors`\n- 输出：720p 级别、24fps、121 帧 ≈ 5 秒；无音频；Apache 2.0\n\n### 12GB 显存建议\n- 默认 1280×704 / 20 步 / CFG 5 / uni_pc；显存吃紧可改 960×544。\n- 已启用左侧「LoadImage」，上传/选择首帧图片即可。\n- 想更长更高清：先用本工作流出片，再用 FlashVSR / SeedVR2 工作流超分。"
+        "# ★ 使用说明（4070S 12G 核对版 · 2026-12-29）\n\n## ⚡ 先改这里（常用修改项）\n\n> 只改下面几步就能跑；每个节点 / 条目作用见后半部分。\n\n1. 在左侧 `LoadImage` 节点上传/选择首帧图片（默认 `example.png` 只是占位）。\n2. 在 `CLIP Text Encode (Positive Prompt)` 写描述画面运动的提示词；负向提示词默认即可。\n3. 在 `Wan22ImageToVideoLatent` 设置 1280×704 / 121 帧 / batch 1（12G 吃紧可改 960×544 或 81 帧，比例尽量与首帧一致）。\n4. 点 Run；成片在 `E:\\VideoUpscale\\output\\video\\wan2.2_5B_i2v_*.mp4`（24fps，约 5 秒）。\n\n## 状态\n✅ **权重与节点就绪，可运行**：Wan 2.2 5B 权重/节点齐全；本轮只做依赖与结构核对，2026-12-25 已有冒烟产物。\n\n## 节点 / 条目作用\n| 节点 | 作用 | 怎么动 |\n|---|---|---|\n| 37 UNETLoader | 加载 5B 主模型 `wan2.2_ti2v_5B_fp16.safetensors` | 不用动 |\n| 38 CLIPLoader | 加载 `umt5_xxl_fp8_e4m3fn_scaled.safetensors`（type=wan） | 不用动 |\n| 39 VAELoader | 加载 `wan2.2_vae.safetensors` | 不用动 |\n| 48 ModelSamplingSD3 | Shift 8.0 | 不用动 |\n| 6 CLIP Text Encode (Positive Prompt) | 正向提示词 | **主要改这里** |\n| 7 CLIP Text Encode (Negative Prompt) | 负向提示词 | 一般不改 |\n| 56 LoadImage | 上传/选择首帧图片；输出接 `Wan22ImageToVideoLatent.start_image` | **必改图片** |\n| 55 Wan22ImageToVideoLatent | 以首帧图为起点生成 latent；宽 1280 / 高 704 / 121 帧 / batch 1 | 改画幅和时长；比例跟图一致 |\n| 3 KSampler | 20 步 / CFG 5 / `uni_pc` / simple | 默认即可 |\n| 8 VAEDecode | 解码帧 | 不用动 |\n| 57 CreateVideo | 合成 24fps 视频 | 24fps |\n| 58 SaveVideo | 保存到 `output/video/wan2.2_5B_i2v_*` | 可改前缀 |\n\n## 备注\n- 权重/节点已就绪；2026-12-25 已有冒烟产物，本轮未重跑。\n- 默认 1280×704 / 121 帧 / 20 步 / CFG 5 / uni_pc；12G 吃紧改 960×544 或 81 帧。\n- 无音频；想更长更高清：先出片，再用 FlashVSR / SeedVR2 超分。\n"
       ],
       "color": "#222",
       "bgcolor": "#000"

@@ -2,6 +2,9 @@
 
 > 拖进 ComfyUI 网页即用：节点、连线、参数全部自动还原，不用手动搭图。
 > 这些文件是**配置**不是脚本，配合 `00-ComfyUI底座\启动ComfyUI.ps1` 使用。
+> 本机（4070 SUPER 12G）当前各模型可用状态、实测结果与逐项操作清单见 [docs/工作流使用清单.md](../docs/工作流使用清单.md)（2026-12-29 核对）。
+> 日常选流程、先改哪几项、逐份说明速查见 [docs/常用工作流速查清单.md](../docs/常用工作流速查清单.md)；库内每份 UI 工作流加载后，说明节点第一节即 `⚡ 先改这里（常用修改项）`。
+> **内置预设**：本目录共跟踪 24 份 UI 预设。10 份位于模型子目录（Kandinsky 2、LTX-2.5 12G 3、Wan2.2 4、Z-Image 1）；另 14 份（FlashVSR 5、SeedVR2 7、MiniMax 2）直接放在 `workflows/` 根目录，避免与子目录里的同名 API 图冲突。启动器部署/恢复时按文件名前缀自动同步到 `workflow-library/<模型>/`。
 
 ---
 
@@ -32,6 +35,8 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 | [FlashVSR/FlashVSR-放大2x-无音轨素材.json](FlashVSR/FlashVSR-放大2x-无音轨素材.json) | `tiny-long` / 2× / `tiled_vae` 开 | **无音轨**的素材（断开了音频连线）|
 | [FlashVSR/FlashVSR-长视频2x-自动分段.json](FlashVSR/FlashVSR-长视频2x-自动分段.json) | 单节点 `WBLongVideoUpscale`，cap 141 帧自动分段 + ffmpeg 无损拼接 | **长视频**（几十分钟级）；整段进内存会崩，这个按段跑。节点自带 `video` 绝对路径输入，启动器会像 `VHS_LoadVideoPath` 一样把所选素材换进去；节点自己写成品，不需要保存节点 |
 
+> **侧边栏实际可用的是 UI 版**（`workflow-library\FlashVSR\` 共 5 份，均带可见说明节点）：`放大2x-提速`（无音轨）、`放大2x-提速-有声`（音频线已接通，输入素材必须有音轨）、`放大3x-无音轨`、`放大4x-画质优先`、`长视频2x-自动分段`。上表源目录里的 3 份是 API 格式，供脚本调用。
+
 ### SeedVR2 · 目标分辨率型放大（指定短边像素，自动保持宽高比）
 
 | 文件 | 档位差异 | 适用 |
@@ -43,6 +48,8 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 | [SeedVR2/SeedVR2-放大2160p-4K极致.json](SeedVR2/SeedVR2-放大2160p-4K极致.json) | 短边 **2160（4K）**，其余同标准档 | 冲 4K；显存占用高、最慢 |
 | [SeedVR2/SeedVR2-放大HD-官方示例.json](SeedVR2/SeedVR2-放大HD-官方示例.json) | 插件官方示例（3B **FP16** / bts 32 / 官方 7 节点写法）| 参考 / 基线 |
 > 另有 [`SeedVR2-画布原件/`](SeedVR2-画布原件/) 收了 2 份从 `seedvr2-local-deploy` 并入的 **UI 格式工作流**（`seedvr2_upscale_1080p.json` / `seedvr2_fast_res1024_batch9.json`），是 ComfyUI 节点导出的画布原件，与上表档位一一对应。**日常推送执行用 API 图；只有需要往画布里拖现成节点图时用原件**——原件不手写维护 `widgets_values`。
+>
+> **侧边栏 UI 版**（`workflow-library\SeedVR2\` 共 7 份，均带可见说明节点）：省显存、标准、快速预览、画质修复、不卸VAE、HD-官方示例（已适配本机 FP8 3B）、以及新增的 `SeedVR2-放大2160p-4K极致.json`（UI 版，参数按源 API 同步，12G 未实测，建议 16G 再试）。
 
 
 ### MiniMax H3 · 生成型（不是放大，是「造」视频）

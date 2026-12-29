@@ -277,6 +277,22 @@ class TestRestoreWorkflows(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.wfdir, "Z-Image", "z.json")))
         self.assertTrue(os.path.exists(os.path.join(self.wfdir, "Wan2.2", "wan.json")))
 
+    def test_根目录UI预设与子目录API同名时仍按模型同步(self):
+        """与 API 图同名的 UI 预设放 workflows 根目录，启动器只铺 UI 且归到模型文件夹。"""
+        sub = os.path.join(self.dep, "workflows", "SeedVR2")
+        os.makedirs(sub)
+        api_path = os.path.join(sub, "SeedVR2-放大1080p-标准.json")
+        with open(api_path, "w", encoding="utf-8") as fh:
+            json.dump({"1": {"class_type": "X"}}, fh)              # API：跳过
+        root_ui = os.path.join(self.dep, "workflows", "SeedVR2-放大1080p-标准.json")
+        with open(root_ui, "w", encoding="utf-8") as fh:
+            json.dump({"nodes": [{"id": 1}], "links": []}, fh)      # 根目录 UI：按前缀归属 SeedVR2
+        self.assertIn("SeedVR2/SeedVR2-放大1080p-标准.json", dw.workflow_files(self.cfg))
+        dw.restore_workflows(self.cfg)
+        dst = os.path.join(self.wfdir, "SeedVR2", "SeedVR2-放大1080p-标准.json")
+        with open(dst, encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh), {"nodes": [{"id": 1}], "links": []})
+
 
 class TestWorkflowLibraryDir(unittest.TestCase):
     """v1.10.3：工作流实体放部署包 workflow-library/，ComfyUI 经目录联接读取。"""

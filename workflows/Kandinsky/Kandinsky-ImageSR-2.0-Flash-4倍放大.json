@@ -1,5 +1,5 @@
 {
-  "last_node_id": 4,
+  "last_node_id": 5,
   "last_link_id": 3,
   "nodes": [
     {
@@ -35,7 +35,7 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "",
+        "example.png",
         "image"
       ]
     },
@@ -149,6 +149,31 @@
       "widgets_values": [
         "Kandinsky-ImageSR-Flash-4x"
       ]
+    },
+    {
+      "id": 5,
+      "type": "MarkdownNote",
+      "title": "★ 使用说明（4070S 12G 核对版 · 2026-12-29）",
+      "mode": 0,
+      "pos": [
+        -620,
+        40
+      ],
+      "size": [
+        560,
+        1000
+      ],
+      "flags": {},
+      "order": 4,
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [
+        "# ★ 使用说明（4070S 12G 核对版 · 2026-12-29）\n\n## ⚡ 先改这里（常用修改项）\n\n> 只改下面几步就能跑；每个节点 / 条目作用见后半部分。\n\n1. `LoadImage`（节点 1）上传/选择待放大图片；默认已由空值改为本机存在的 `example.png`，跑自己的图请换掉。\n2. `LoadKandinskyImageSR`（节点 2）确认本地配置包 `models/Kandinsky-ImageSR-2.0-Flash` 与权重 `Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors` 已选中。\n3. `KandinskyImageSRUpscale`（节点 3）默认 `x4`（4 倍放大）；点 Run。\n4. `SaveImage`（节点 4）输出到 `E:\\VideoUpscale\\output\\`（前缀 `Kandinsky-ImageSR-Flash-4x`）。\n\n## 状态\n⚠️ **本机暂缺权重，当前不能直接跑**。缺：`models/diffusion_models/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors`（约 2.08 GB）。已就绪：Kandinsky 节点与 `models/Kandinsky-ImageSR-2.0-Flash` 配置包（168 MB）。\n\n## 节点 / 条目作用\n| 节点 | 作用 | 说明 |\n|---|---|---|\n| LoadImage（1） | 输入原图 | **上传/选择自己的图** |\n| LoadKandinskyImageSR（2） | 加载 Flash 2B 配置包与 INT8 权重 | 补权重后保持默认；配置包已就绪 |\n| KandinskyImageSRUpscale（3） | Flash 2B 4 倍超分核心 | 默认 `x4`、倍率 4 |\n| SaveImage（4） | 保存结果 | 前缀 `Kandinsky-ImageSR-Flash-4x` |\n\n## 备注\n- 当前唯一阻塞是 Flash 2B 权重缺失；按原 `Model Links` 或启动器部署清单把权重放到 `models\\diffusion_models\\` 后即可运行。\n"
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "MarkdownNote"
+      }
     }
   ],
   "links": [
