@@ -119,6 +119,7 @@ powershell -ExecutionPolicy Bypass -File .\00-ComfyUI底座\启动ComfyUI.ps1
 | [launcher/README.md](launcher/README.md) | 使用者 | 图形启动器：界面说明、改设置、启动自检、打包（含 tkinter 打包坑） |
 | [04-VisualEnhancer/README.md](04-VisualEnhancer/README.md) | 使用者 | 方案四：VEHelper 用法、下载/续传链路、模型限制、打包与测试 |
 | [docs/LTX-2.5-使用指南.md](docs/LTX-2.5-使用指南.md) | 使用者 | 方案七：LTX-2.5 gated 权重手动放置、12G/16G 档位与运行注意 |
+| [docs/循环素材放大.md](docs/循环素材放大.md) | 使用者 | 循环素材专用：`02-FlashVSR\循环放大.ps1`（绕接+接缝融合+4K 超采样缩回 2560×1440/24fps 无缝循环） |
 | [workflows/README.md](workflows/README.md) | 使用者 | 图形界面工作流：拖入即用、两个 FlashVSR 版本的区别、图片超分/生成工作流、参数速查、实测性能 |
 | [docs/使用指南.md](docs/使用指南.md) | 命令行用户 | 执行顺序、每个步骤的作用、全部参数说明、显卡分配、图形界面连线表、常见问题、修订记录（图形启动器见 [launcher/README.md](launcher/README.md)） |
 | [docs/目录结构.md](docs/目录结构.md) | 使用者 / 开发者 | 逐文件注释的完整目录树 |
